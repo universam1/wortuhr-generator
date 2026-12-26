@@ -28,6 +28,20 @@ def number(n: int) -> str:
     return f"{'ein' if unit == 1 else _UNITS[unit]}+und+{_TENS[tens]}"
 
 
+def _rel(n: int, direction: str, target: str) -> list[str]:
+    """"fünf nach drei" und "fünf Minuten nach drei"."""
+    unit = "eine minute" if n == 1 else f"{number(n)} minuten"
+    return [f"{number(n)} {direction} {target}", f"{unit} {direction} {target}"]
+
+
+def _around(minute: int, anchor: int, target: str) -> list[str]:
+    """Bis zu 10 Minuten vor oder nach einem Ankerpunkt (viertel, halb, ...)."""
+    diff = minute - anchor
+    if not 1 <= abs(diff) <= 10:
+        return []
+    return _rel(abs(diff), "nach" if diff > 0 else "vor", target)
+
+
 def variants(hour: int, minute: int) -> list[str]:
     """Alle gültigen Sprechweisen; die erste ist die süddeutsche Standardform."""
     h, n = HOURS[hour % 12], HOURS[(hour + 1) % 12]
@@ -43,16 +57,15 @@ def variants(hour: int, minute: int) -> list[str]:
     if minute == 0:
         out += [uhr, f"punkt {h}"]
     else:
-        # relativ zur halben Stunde
-        if 20 <= minute < 30:
-            out.append(f"{number(30 - minute)} vor halb {n}")
-        if 30 < minute <= 40:
-            out.append(f"{number(minute - 30)} nach halb {n}")
+        # relativ zu viertel, halb und dreiviertel
+        out += _around(minute, 30, f"halb {n}")
+        out += _around(minute, 15, f"{Q} {n}")
+        out += _around(minute, 45, f"drei+{Q} {n}")
         # relativ zur vollen Stunde
         if minute < 30:
-            out.append(f"{number(minute)} nach {h}")
+            out += _rel(minute, "nach", h)
         if minute > 30:
-            out.append(f"{number(60 - minute)} vor {n}")
+            out += _rel(60 - minute, "vor", n)
         out.append(f"{uhr} {number(minute)}")
     return [f"es ist {p}" for p in out]
 

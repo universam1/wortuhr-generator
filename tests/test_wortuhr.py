@@ -1,5 +1,6 @@
 import pytest
 
+from wortuhr.construct import construct
 from wortuhr.evaluate import check_case, evaluate, load_gold
 from wortuhr.layout import Layout
 from wortuhr.solver import solve
@@ -56,3 +57,9 @@ def test_solver_kleines_beispiel():
 def test_korpus_groesse():
     assert len(corpus("kompakt")) == 720
     assert len(corpus("voll")) > 1500
+
+
+def test_konstruktion_zeigt_alles_und_ist_deterministisch():
+    layout = construct(corpus("voll"))
+    assert layout.rows == VOLL.rows
+    assert evaluate(layout, profile="voll").passed

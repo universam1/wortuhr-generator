@@ -45,7 +45,7 @@ class Report:
     gold_total: int = 0
     gold_failed: list = field(default_factory=list)
     gold_skipped: int = 0
-    profile: str = "kompakt"
+    profile: str = "voll"
     minutes_shown: int = 0
     variants_total: int = 0
     variants_shown: int = 0
@@ -87,7 +87,7 @@ def _count_splits(layout, phrase, hits) -> tuple[int, int]:
     return len(split), words
 
 
-def evaluate(layout: Layout, gold=GOLD, profile: str = "kompakt") -> Report:
+def evaluate(layout: Layout, gold=GOLD, profile: str = "voll") -> Report:
     """kompakt (Variante B): je Minute nur die Standardform; voll: alle Formen."""
     report = Report(layout.width, layout.height, profile=profile)
     for hour, minute, sentence in load_gold(gold):
