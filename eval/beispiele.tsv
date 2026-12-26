@@ -1,0 +1,27 @@
+# Von Hand gepflegter süddeutscher Wortschatz: Uhrzeit <Tab> gesprochener Satz.
+# Zusammen- oder auseinandergeschrieben ist egal ("dreiviertel" = "drei vier tel").
+# Neue Zeilen hier ergänzen, dann: python3 -m wortuhr eval output/voll.txt
+03:45	es ist dreiviertel vier
+03:45	es ist drei vier tel vier
+11:15	es ist fünfzehn nach elf
+11:15	es ist elf Uhr fünfzehn
+11:15	es ist viertel zwölf
+11:15	es ist viertel nach elf
+06:40	es ist zwanzig vor sieben
+06:40	es ist zehn nach halb sieben
+03:30	es ist halb vier
+03:15	es ist viertel vier
+04:24	es ist vier Uhr vier und zwanzig
+04:24	es ist vierundzwanzig nach vier
+04:24	es ist sechs vor halb fünf
+09:21	es ist neun Uhr einundzwanzig
+12:00	es ist zwölf Uhr
+01:00	es ist ein Uhr
+01:00	es ist punkt eins
+01:01	es ist eins nach eins
+12:59	es ist eins vor eins
+07:16	es ist sieben Uhr sechzehn
+08:17	es ist siebzehn nach acht
+10:30	es ist zehn Uhr dreißig
+02:45	es ist viertel vor drei
+05:55	es ist fünf vor sechs
