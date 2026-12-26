@@ -23,6 +23,15 @@ ONES = ["EINS", "ZWEI", "DREI", "VIER", "FÜNF", "SECHS", "SIEBEN", "ACHT", "NEU
 TEEN = ONES[2:]                       # 13..19: Einer vor ZEHN
 
 
+def _with_quarter(block):
+    """"viertel nach drei": TEL direkt hinter VIER, noch im Zahlenblock A.
+
+    So kann sich TEL mit dem folgenden Wort überlappen (VIERTELFÜNF).
+    """
+    block["TEL¹"] = ("TEL", {"VIER"})
+    return block
+
+
 def _block(extra, tens, tail_rules):
     """Wörter eines Zahlenblocks mit Vorgängern: {Name: (Text, {Vorgänger})}."""
     words = {w: (w, set()) for w in ONES + ["ELF", "ZWÖLF"] + extra}
@@ -37,13 +46,11 @@ SEGMENTS = [
     {"ES": ("ES", set())},
     {"IST": ("IST", set())},
     # Block A: relative Minuten reichen nur bis 29, deshalb nur ZWANZIG
-    _block(["EINE"], {"ZWANZIG": "ZWANZIG"}, {}),
+    _with_quarter(_block(["EINE", "NULL"], {"ZWANZIG": "ZWANZIG"}, {})),
     {
         "MINUTEN": ("MINUTEN", set()),
-        # "viertel nach drei": VIER aus Block A, TEL vor vor/nach
-        "TEL¹": ("TEL", set()),
-        "VOR": ("VOR", {"MINUTEN", "TEL¹"}),
-        "NACH": ("NACH", {"MINUTEN", "TEL¹"}),
+        "VOR": ("VOR", {"MINUTEN"}),
+        "NACH": ("NACH", {"MINUTEN"}),
         "DREI·": ("DREI", {"VOR", "NACH"}),
         "VIER·": ("VIER", {"DREI·"}),
         "TEL": ("TEL", {"VIER·"}),
@@ -107,13 +114,24 @@ def _joints(phrases):
     return need
 
 
-def _place(pos, last, node, width, need):
+def _prune(need):
+    """Wörter entfernen, die kein Satz braucht; Reihenfolge-Regeln bleiben."""
+    used = {node for pair in need for node in pair}
+    segments = []
+    for i, seg in enumerate(SEGMENTS):
+        before = _ancestors(seg)
+        keep = {n for n in seg if (i, n) in used}
+        segments.append({n: (seg[n][0], before[n] & keep) for n in seg if n in keep})
+    return segments
+
+
+def _place(segments, pos, last, node, width, need):
     """Früheste Position hinter node, wenn es auf das Wort last folgt."""
     row, col = pos
-    text = SEGMENTS[node[0]][node[1]][0]
+    text = segments[node[0]][node[1]][0]
     gap = need.get((last, node))
     if gap is None:
-        prev = SEGMENTS[last[0]][last[1]][0] if last else ""
+        prev = segments[last[0]][last[1]][0] if last else ""
         for k in range(min(len(prev), len(text)) - 1, 0, -1):
             if prev.endswith(text[:k]) and col + len(text) - k <= width:
                 return (row, col + len(text) - k), col - k
@@ -124,10 +142,10 @@ def _place(pos, last, node, width, need):
     return (row + 1, len(text)), 0
 
 
-def construct_width(width: int, need) -> Layout:
+def construct_width(width: int, need, segments) -> Layout:
     # letztes Wort -> (Position, Weg); der Weg ist eine verkettete Liste
     frontier = {None: ((0, 0), None)}
-    for number, segment in enumerate(SEGMENTS):
+    for number, segment in enumerate(segments):
         names = list(segment)
         bit = {name: 1 << i for i, name in enumerate(names)}
         preds = [sum(bit[p] for p in segment[n][1]) for n in names]
@@ -140,7 +158,7 @@ def construct_width(width: int, need) -> Layout:
                         continue
                     text = segment[name][0]
                     node = (number, name)
-                    end, start = _place(pos, last, node, width, need)
+                    end, start = _place(segments, pos, last, node, width, need)
                     key = (mask | 1 << i, node)
                     if key not in following or end < following[key][0]:
                         following[key] = (end, ((end[0], start, text), path))
@@ -157,12 +175,13 @@ def construct_width(width: int, need) -> Layout:
 def construct(phrases: list[str], widths=range(11, 19), aspect: float = 25.0) -> Layout:
     """Bestes Raster über alle Breiten: wenig Zellen, möglichst quadratisch."""
     need = _joints(phrases)
+    segments = _prune(need)
 
     def quality(layout):
         w, h = layout.width, layout.height
         return w * h + aspect * (max(w, h) / min(w, h) - 1)
 
-    best = min((construct_width(w, need) for w in widths), key=quality)
+    best = min((construct_width(w, need, segments) for w in widths), key=quality)
     missing = [p for p in phrases if not best.find(p)]
     if missing:
         raise RuntimeError(f"{len(missing)} Sätze nicht ablesbar, z. B. {missing[:5]}")
