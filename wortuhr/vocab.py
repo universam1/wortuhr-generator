@@ -57,15 +57,14 @@ def variants(hour: int, minute: int) -> list[str]:
     if minute == 0:
         out += [uhr, f"punkt {h}"]
     else:
-        # relativ zu viertel, halb und dreiviertel
+        # Die Reihenfolge zählt: die erste Form ist der Standard (Profil "kompakt")
         out += _around(minute, 30, f"halb {n}")
-        out += _around(minute, 15, f"{Q} {n}")
-        out += _around(minute, 45, f"drei+{Q} {n}")
-        # relativ zur vollen Stunde
         if minute < 30:
             out += _rel(minute, "nach", h)
         if minute > 30:
             out += _rel(60 - minute, "vor", n)
+        out += _around(minute, 15, f"{Q} {n}")
+        out += _around(minute, 45, f"drei+{Q} {n}")
         out.append(f"{uhr} {number(minute)}")
     return [f"es ist {p}" for p in out]
 
