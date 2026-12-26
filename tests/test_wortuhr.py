@@ -25,7 +25,7 @@ def test_volles_raster_zeigt_jede_sprechweise():
 
 
 def test_variante_b_zeigt_jede_minute():
-    report = evaluate(KOMPAKT)
+    report = evaluate(KOMPAKT, profile="kompakt")
     assert report.passed
     assert report.variants_total == len(TIMES)
 
