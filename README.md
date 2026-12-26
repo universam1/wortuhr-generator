@@ -6,21 +6,36 @@ Sucht das kleinste Buchstabenraster für eine **süddeutsche, minutengenaue Wort
 
 | Raster | Zellen | Inhalt | Erzeugt durch |
 |---|---|---|---|
-| `output/voll.txt` (15 x 12) | 180 | alle 3624 Sätze für 720 Minuten, 12-Stunden-System | Konstruktion, unter 5 s |
+| `output/voll.txt` (15 x 12) | 180 | alle 3624 Sätze für 720 Minuten, 12-Stunden-System | Konstruktion, unter 1 s |
 | `output/kompakt.txt` (12 x 10) | 120 | nur eine Standardform je Minute | Suche |
 
+Vergleich vieler Wortschätze (12/24 h, mit und ohne einzelne Formen): [docs/varianten.md](docs/varianten.md).
+
+## Sweet Spot
+
+- 24 h kostet gegenüber 12 h keine Buchstaben (180 mit allen Varianten).
+- Teuerste Gruppen: die digitale Form (-24 ohne sie), danach "Minuten" und "vor/nach Stunde" (je rund -15).
+- Empfehlung: nur Umgangssprache (ohne digital, "Minuten", vor/nach viertel, "punkt"):
+  11 x 12 = 132 Buchstaben, nur 12 mehr als eine einzige Form je Minute.
+  `cargo run --release -- generate --suche --ohne digital,minuten,viertelbezug,punkt`
+- Unterschiede bis etwa 15 Buchstaben (eine Zeile) sind Rauschen der Verfahren.
+
+## Benutzen
+
+Nur Rust (`cargo`) nötig, keine weiteren Abhängigkeiten.
+
 ```bash
-python3 -m wortuhr generate -o output/voll.txt              # Konstruktion
-python3 -m wortuhr eval output/voll.txt                     # Evaluation Suite
-python3 -m wortuhr show output/voll.txt 3:45 --all          # Zeit anzeigen
-python3 -m wortuhr generate --method suche --profile kompakt --widths 9-15 --seconds 540 -o output/kompakt.txt
-python3 -m wortuhr eval output/kompakt.txt --profile kompakt
-python3 -m pytest                                           # pip install -r requirements-dev.txt
+cargo run --release -- generate -o output/voll.txt          # Konstruktion
+cargo run --release -- eval output/voll.txt                 # Evaluation Suite
+cargo run --release -- show output/voll.txt 3:45 --alle     # Zeit anzeigen
+cargo run --release -- generate --suche --standard --sekunden 540 -o output/kompakt.txt
+cargo run --release -- eval output/kompakt.txt --standard
+cargo run --release -- generate --stunden beide --ohne minuten,punkt
+cargo run --release -- study > docs/varianten.md            # einige Minuten
+cargo test --release
 ```
 
-Python 3.10+ ohne Zusatzpakete; nur `--method suche` braucht Rust (`cargo`).
-
-## Konstruktion (`wortuhr/construct.py`)
+## Konstruktion (`src/construct.rs`)
 
 Die Sätze folgen einer festen Grammatik. "fünf nach fünf" braucht jedes Zahlwort zweimal,
 und zweimal reicht mit dieser Blockfolge:
@@ -35,20 +50,20 @@ letztes Wort), Wert = früheste Schreibposition.
 Das Ergebnis ist je Breite optimal **innerhalb dieser Blockfolge und ihrer Reihenfolge-Regeln**.
 Ein Beweis, dass keine andere Struktur kleiner wird, ist das nicht.
 
-## Suche (`solver/`)
+## Suche (`src/search.rs`)
 
-Ältere Strahlsuche über Wortteile in Rust. Sie ist viel langsamer und nur noch für das
-kompakte Raster nützlich, wo die Blockstruktur zu viel Platz verschenkt.
+Ältere Strahlsuche über Wortteile. Sie ist viel langsamer und nur noch für kleine
+Wortschätze nützlich, wo die Blockstruktur zu viel Platz verschenkt.
 
 ## Wortschatz
 
-- Regeln: `wortuhr/vocab.py` (`viertel vier`, `halb`, `dreiviertel`, `vor/nach halb`, `elf Uhr fünfzehn`, ...).
-- Beispiele von Hand: `eval/beispiele.tsv`. Zeilen ergänzen und `eval` laufen lassen.
+- Regeln: `src/vocab.rs` (`viertel vier`, `halb`, `dreiviertel`, `vor/nach halb`, `elf Uhr fünfzehn`, ...).
+- Beispiele von Hand: `eval/beispiele.tsv`. Zeilen ergänzen, neu bauen und `eval` laufen lassen.
 - `+` trennt Wortteile, die einzeln leuchten dürfen: `drei+vier+tel`, `vier+und+zwanzig`.
 - Nicht enthalten: 24-Stunden-Zahlen, `kurz vor`, `gleich`.
 
 Die Standardform ist die erste in `variants()`: `viertel vier`, `halb vier`,
-`dreiviertel vier`, rund um die halbe Stunde `vor/nach halb`. `eval --profile kompakt` prüft nur diese; Nebenformen aus den Beispielen werden gezählt, nicht gewertet.
+`dreiviertel vier`, rund um die halbe Stunde `vor/nach halb`. `eval --standard` prüft nur diese; Nebenformen aus den Beispielen werden gezählt, nicht gewertet.
 
 ## Vorbilder
 

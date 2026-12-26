@@ -1,7 +1,5 @@
-//! Strahlsuche (Beam Search) nach dem kleinsten Wortuhr-Raster.
-//!
-//! Liest eine Phrase je Zeile von stdin (Leerzeichen trennt Wörter, "+" trennt
-//! Teile eines Wortes) und schreibt die Rasterzeilen nach stdout.
+//! Strahlsuche (Beam Search) nach dem kleinsten Raster; langsam, aber ohne
+//! feste Blockfolge. Lohnt sich für kleine Wortschätze.
 //!
 //! Das Raster wird in Leserichtung Wortteil für Wortteil aufgebaut. Jeder
 //! Zustand merkt sich je Phrase, wie weit sie schon ablesbar ist. Weil das
@@ -11,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::{BufRead, Write};
+use crate::layout::Layout;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -310,98 +308,74 @@ fn solve(pb: &Problem, job: &Job, deadline: Instant) -> Option<Vec<Vec<u8>>> {
     best
 }
 
-/// Kleiner ist besser: Zellen plus Strafe für Abweichung vom Quadrat.
-fn quality(width: usize, height: usize, aspect_weight: f64) -> f64 {
-    let ratio = width.max(height) as f64 / width.min(height) as f64;
-    (width * height) as f64 + aspect_weight * (ratio - 1.0)
-}
-
 struct Shared {
     queue: Vec<usize>,
     best: BTreeMap<usize, (f64, Vec<Vec<u8>>)>,
     best_quality: f64,
     rng: Rng,
-    runs: usize,
 }
 
-struct Args {
-    widths: (usize, usize),
-    seconds: f64,
-    beam: usize,
-    seed: u64,
-    threads: usize,
-    aspect: f64,
+#[derive(Clone, Copy)]
+pub struct Settings {
+    pub seconds: f64,
+    pub beam: usize,
+    pub seed: u64,
+    pub threads: usize,
 }
 
-fn parse_args() -> Result<Args, String> {
-    let mut args = Args {
-        widths: (12, 18),
-        seconds: 60.0,
-        beam: 400,
-        seed: 0,
-        threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
-        aspect: 25.0,
-    };
-    let mut it = std::env::args().skip(1);
-    while let Some(flag) = it.next() {
-        let value = it.next().ok_or(format!("{flag}: Wert fehlt"))?;
-        let bad = |_| format!("{flag}: ungültiger Wert {value}");
-        let num = |s: &str| s.parse::<usize>().map_err(|e| bad(e.to_string()));
-        match flag.as_str() {
-            "--widths" => {
-                let (low, high) = value.split_once('-').unwrap_or((&value, &value));
-                args.widths = (num(low)?, num(high)?);
-            }
-            "--seconds" => args.seconds = value.parse().map_err(|_| bad(String::new()))?,
-            "--beam" => args.beam = num(&value)?.max(1),
-            "--seed" => args.seed = num(&value)? as u64,
-            "--threads" => args.threads = num(&value)?.max(1),
-            "--aspect" => args.aspect = value.parse().map_err(|_| bad(String::new()))?,
-            _ => return Err(format!("unbekannte Option {flag}")),
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            seconds: 60.0,
+            beam: 400,
+            seed: 0,
+            threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
         }
     }
-    Ok(args)
 }
 
-fn run() -> Result<(), String> {
-    let args = parse_args()?;
-    let lines: Vec<String> = std::io::stdin()
-        .lock()
-        .lines()
-        .collect::<Result<_, _>>()
-        .map_err(|e| e.to_string())?;
-    let pb = Problem::parse(&lines)?;
-    let low = args.widths.0.max(pb.longest_token());
-    let high = args.widths.1.min(MAX_WIDTH);
+/// Kleiner ist besser: wie `Layout::quality`.
+fn quality(width: usize, height: usize) -> f64 {
+    let ratio = width.max(height) as f64 / width.min(height) as f64;
+    (width * height) as f64 + 25.0 * (ratio - 1.0)
+}
+
+pub fn search(phrases: &[String], widths: (usize, usize), settings: Settings) -> Result<Layout, String> {
+    let pb = Problem::parse(phrases)?;
+    let low = widths.0.max(pb.longest_token());
+    let high = widths.1.min(MAX_WIDTH);
     if low > high {
         return Err("Breiten passen nicht zum Wortschatz".into());
     }
     let started = Instant::now();
-    let deadline = started + Duration::from_secs_f64(args.seconds);
+    let deadline = started + Duration::from_secs_f64(settings.seconds);
     let shared = Mutex::new(Shared {
         queue: (low..=high).rev().collect(),
         best: BTreeMap::new(),
         best_quality: f64::INFINITY,
-        rng: Rng(args.seed),
-        runs: 0,
+        rng: Rng(settings.seed),
     });
 
     std::thread::scope(|scope| {
-        for _ in 0..args.threads {
+        for _ in 0..settings.threads {
             scope.spawn(|| loop {
                 let job = {
                     let mut s = shared.lock().expect("Sperre");
+                    // nach Ablauf der Zeit nur weiter, solange noch gar nichts gefunden ist
+                    if Instant::now() > deadline && !s.best.is_empty() {
+                        break;
+                    }
                     if let Some(width) = s.queue.pop() {
                         Job {
                             width,
-                            beam: args.beam,
-                            seed: args.seed,
+                            beam: settings.beam,
+                            seed: settings.seed,
                             missing_weight: 0.8,
                             open_weight: 60.0,
                             prefix: vec![],
                             limit: usize::MAX,
                         }
-                    } else if Instant::now() > deadline || s.best.is_empty() {
+                    } else if s.best.is_empty() {
                         break;
                     } else {
                         // eine der vier besten Breiten ab zufälliger Zeile neu bauen
@@ -413,7 +387,7 @@ fn run() -> Result<(), String> {
                         let height = s.best[&width].1.len();
                         let keep = s.rng.below(height.saturating_sub(3).max(1));
                         let prefix = s.best[&width].1[..keep].to_vec();
-                        let beam = args.beam << s.rng.below(4);
+                        let beam = settings.beam << s.rng.below(4);
                         // nichts suchen, was nicht besser als das Beste wäre
                         let limit = (s.best_quality.ceil() as usize)
                             .min(width * (height.saturating_sub(1)) + 1)
@@ -431,20 +405,10 @@ fn run() -> Result<(), String> {
                 };
                 let found = solve(&pb, &job, deadline);
                 let mut s = shared.lock().expect("Sperre");
-                s.runs += 1;
                 if let Some(rows) = found {
-                    let q = quality(job.width, rows.len(), args.aspect);
+                    let q = quality(job.width, rows.len());
                     if s.best.get(&job.width).is_none_or(|(old, _)| q < *old) {
-                        if q < s.best_quality {
-                            s.best_quality = q;
-                            eprintln!(
-                                "{:6.1}s  {} x {} = {} Zellen",
-                                started.elapsed().as_secs_f64(),
-                                job.width,
-                                rows.len(),
-                                job.width * rows.len()
-                            );
-                        }
+                        s.best_quality = s.best_quality.min(q);
                         s.best.insert(job.width, (q, rows));
                     }
                 }
@@ -458,20 +422,13 @@ fn run() -> Result<(), String> {
         .iter()
         .min_by(|a, b| a.1 .0.total_cmp(&b.1 .0))
         .ok_or("keine Lösung gefunden")?;
-    eprintln!("{} Läufe", s.runs);
-    let out = std::io::stdout();
-    let mut out = out.lock();
-    for row in rows {
-        let mut line: String = row.iter().map(|&c| pb.alphabet[c as usize]).collect();
-        line.extend(std::iter::repeat_n('.', width - row.len()));
-        writeln!(out, "{line}").map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
-fn main() {
-    if let Err(message) = run() {
-        eprintln!("Fehler: {message}");
-        std::process::exit(2);
-    }
+    let rows = rows
+        .iter()
+        .map(|row| {
+            let mut line: Vec<char> = row.iter().map(|&c| pb.alphabet[c as usize]).collect();
+            line.resize(*width, '.');
+            line
+        })
+        .collect();
+    Ok(Layout { rows })
 }

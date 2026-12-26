@@ -1,0 +1,8 @@
+//! Generator für das Buchstabenraster einer süddeutschen Wortuhr.
+
+pub mod construct;
+pub mod evaluate;
+pub mod layout;
+pub mod search;
+pub mod study;
+pub mod vocab;

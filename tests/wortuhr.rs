@@ -1,0 +1,87 @@
+use wortuhr::construct::construct;
+use wortuhr::evaluate::{check_case, evaluate, parse_gold, GOLD};
+use wortuhr::layout::Layout;
+use wortuhr::search::{search, Settings};
+use wortuhr::vocab::{number, phrases, variants, Options, Stunden};
+
+fn load(name: &str) -> Layout {
+    Layout::load(format!("{}/output/{name}.txt", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+#[test]
+fn beispiele_im_vollen_raster() {
+    let layout = load("voll");
+    for (hour, minute, sentence) in parse_gold(GOLD).unwrap() {
+        assert_eq!(check_case(&layout, hour, minute, &sentence), Ok(()), "{sentence}");
+    }
+}
+
+#[test]
+fn volles_raster_zeigt_jede_sprechweise() {
+    let report = evaluate(&load("voll"), &Options::default()).unwrap();
+    assert_eq!(report.variants_shown, report.variants_total);
+    assert!(report.passed());
+}
+
+#[test]
+fn kompaktes_raster_zeigt_jede_minute() {
+    let opt = Options { nur_standard: true, ..Options::default() };
+    assert!(evaluate(&load("kompakt"), &opt).unwrap().passed());
+}
+
+#[test]
+fn konstruktion_ist_deterministisch_und_passt_zur_datei() {
+    let texts = phrases(&Options::default()).unwrap();
+    assert_eq!(construct(&texts, 9..=22).unwrap(), load("voll"));
+}
+
+#[test]
+fn konstruktion_kann_24_stunden_und_reduzierte_wortschaetze() {
+    let mut reduced = Options::default();
+    for group in ["digital", "minuten", "punkt"] {
+        reduced.without(group).unwrap();
+    }
+    let all24 = Options { stunden: Stunden::Beide, ..Options::default() };
+    for opt in [all24, reduced] {
+        let texts = phrases(&opt).unwrap();
+        let layout = construct(&texts, 9..=22).unwrap();
+        assert!(texts.iter().all(|t| layout.find(t).is_some()));
+    }
+}
+
+#[test]
+fn zahlwoerter() {
+    assert_eq!(number(1), "eins");
+    assert_eq!(number(16), "sech+zehn");
+    assert_eq!(number(21), "ein+und+zwanzig");
+    assert_eq!(number(30), "drei+ßig");
+}
+
+#[test]
+fn leserichtung_und_wortabstand() {
+    let find = |rows: &str, phrase: &str| Layout::parse(rows).unwrap().find(phrase).is_some();
+    assert!(!find("ZEHNVOR", "vor zehn"));
+    assert!(!find("ZEHNVOR", "zehn vor")); // Wortlücke fehlt
+    assert!(find("ZEHN.VOR", "zehn vor"));
+    assert!(find("ZEHN VOR.", "zehn vor"));
+    assert!(find("DREIZEHN", "drei+zehn")); // Wortteile dürfen kleben
+    assert!(find("DREIXZEHN", "drei+zehn")); // oder getrennt sein
+}
+
+#[test]
+fn unsagbare_zeit_ist_ein_fehler() {
+    let mut opt = Options::default();
+    opt.without("digital").unwrap();
+    opt.without("relativ").unwrap();
+    assert!(variants(1, 7, &Options { halb_bezug: false, viertel_bezug: false, ..opt }).is_empty());
+    assert!(phrases(&Options { halb_bezug: false, viertel_bezug: false, ..opt }).is_err());
+}
+
+#[test]
+fn suche_findet_kleines_beispiel() {
+    let texts: Vec<String> = ["es ist halb vier", "es ist drei+vier+tel vier", "es ist vier uhr"]
+        .map(String::from)
+        .into();
+    let layout = search(&texts, (9, 9), Settings { seconds: 0.2, ..Settings::default() }).unwrap();
+    assert!(texts.iter().all(|t| layout.find(t).is_some()));
+}
