@@ -18,13 +18,15 @@ def test_beispiele_im_vollen_raster(hour, minute, sentence):
 
 
 def test_volles_raster_zeigt_jede_sprechweise():
-    report = evaluate(VOLL)
+    report = evaluate(VOLL, profile="voll")
     assert report.variants_shown == report.variants_total
     assert report.passed
 
 
-def test_kompaktes_raster_zeigt_jede_minute():
-    assert all(KOMPAKT.find(variants(h, m)[0]) for h, m in TIMES)
+def test_variante_b_zeigt_jede_minute():
+    report = evaluate(KOMPAKT)
+    assert report.passed
+    assert report.variants_total == len(TIMES)
 
 
 def test_zahlwoerter():

@@ -44,6 +44,8 @@ class Report:
     height: int
     gold_total: int = 0
     gold_failed: list = field(default_factory=list)
+    gold_skipped: int = 0
+    profile: str = "kompakt"
     minutes_shown: int = 0
     variants_total: int = 0
     variants_shown: int = 0
@@ -61,7 +63,9 @@ class Report:
             f"Raster:                 {self.width} x {self.height} = {cells} Zellen"
             f" (Seitenverhältnis {ratio:.2f})",
             f"Beispiele:              {self.gold_total - len(self.gold_failed)}"
-            f"/{self.gold_total}",
+            f"/{self.gold_total}"
+            + (f" ({self.gold_skipped} Nebenformen nicht Teil von Variante B)"
+               if self.gold_skipped else ""),
             f"Minuten anzeigbar:      {self.minutes_shown}/{len(TIMES)}",
             f"Sprechweisen ablesbar:  {self.variants_shown}/{self.variants_total}",
             f"Gesplittet leuchtende Wörter: "
@@ -83,16 +87,24 @@ def _count_splits(layout, phrase, hits) -> tuple[int, int]:
     return len(split), words
 
 
-def evaluate(layout: Layout, gold=GOLD) -> Report:
-    report = Report(layout.width, layout.height)
+def evaluate(layout: Layout, gold=GOLD, profile: str = "kompakt") -> Report:
+    """kompakt (Variante B): je Minute nur die Standardform; voll: alle Formen."""
+    report = Report(layout.width, layout.height, profile=profile)
     for hour, minute, sentence in load_gold(gold):
+        standard = variants(hour, minute)[0]
+        if (profile == "kompakt" and _squash(sentence) != _squash(standard)
+                and any(_squash(sentence) == _squash(v)
+                        for v in variants(hour, minute))):
+            report.gold_skipped += 1
+            continue
         report.gold_total += 1
         why = check_case(layout, hour, minute, sentence)
         if why:
             report.gold_failed.append((hour, minute, sentence, why))
     for hour, minute in TIMES:
         shown = 0
-        for phrase in variants(hour, minute):
+        wanted = variants(hour, minute)[: 1 if profile == "kompakt" else None]
+        for phrase in wanted:
             report.variants_total += 1
             hits = layout.find(phrase)
             if hits:

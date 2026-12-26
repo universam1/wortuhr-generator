@@ -14,18 +14,19 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     gen = sub.add_parser("generate", help="Raster suchen")
-    gen.add_argument("--profile", choices=["voll", "kompakt"], default="voll")
-    gen.add_argument("--widths", default="12-18", help="z. B. 12-18")
+    gen.add_argument("--profile", choices=["voll", "kompakt"], default="kompakt")
+    gen.add_argument("--widths", default="9-15", help="z. B. 9-15")
     gen.add_argument("--seconds", type=float, default=300)
     gen.add_argument("--seed", type=int, default=0)
     gen.add_argument("-o", "--output", required=True)
 
     cor = sub.add_parser("corpus", help="Wortschatz als Phrasenliste ausgeben")
-    cor.add_argument("--profile", choices=["voll", "kompakt"], default="voll")
+    cor.add_argument("--profile", choices=["voll", "kompakt"], default="kompakt")
 
     ev = sub.add_parser("eval", help="Raster prüfen")
     ev.add_argument("layout")
     ev.add_argument("--gold", default=GOLD)
+    ev.add_argument("--profile", choices=["voll", "kompakt"], default="kompakt")
 
     show = sub.add_parser("show", help="Uhrzeit im Raster anzeigen")
     show.add_argument("layout")
@@ -38,14 +39,14 @@ def main(argv=None) -> int:
         layout = solve(corpus(args.profile), (int(low), int(high or low)),
                        seconds=args.seconds, seed=args.seed)
         layout.save(args.output)
-        print(evaluate(layout))
+        print(evaluate(layout, profile=args.profile))
         return 0
     if args.command == "corpus":
         print("\n".join(corpus(args.profile)))
         return 0
     layout = Layout.load(args.layout)
     if args.command == "eval":
-        report = evaluate(layout, args.gold)
+        report = evaluate(layout, args.gold, args.profile)
         print(report)
         return 0 if report.passed else 1
     hour, minute = map(int, args.time.split(":"))

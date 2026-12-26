@@ -4,10 +4,12 @@ Sucht das kleinste Buchstabenraster für eine **süddeutsche, minutengenaue Wort
 
 ## Stand
 
+**Gewählt: Variante B** (12 x 10, 12-Stunden-System, eine süddeutsche Standardform je Minute).
+
 | Raster | Zellen | Inhalt |
 |---|---|---|
 | `output/voll.txt` (13 x 13) | 169 | alle 1728 Sprechweisen für 720 Minuten |
-| `output/kompakt.txt` (12 x 10) | 120 | eine süddeutsche Standardform je Minute |
+| `output/kompakt.txt` (12 x 10) | 120 | **Variante B**: eine süddeutsche Standardform je Minute |
 
 Das sind die besten gefundenen Raster, kein Beweis für das Minimum.
 
@@ -16,9 +18,10 @@ Das sind die besten gefundenen Raster, kein Beweis für das Minimum.
 Benötigt Python 3.10+ (ohne Zusatzpakete) und zum Suchen Rust (`cargo`).
 
 ```bash
-python3 -m wortuhr eval output/voll.txt            # Evaluation Suite
-python3 -m wortuhr show output/voll.txt 3:45 --all # Zeit im Raster anzeigen
-python3 -m wortuhr generate --profile voll --widths 12-22 --seconds 900 -o output/voll.txt
+python3 -m wortuhr eval output/kompakt.txt          # Evaluation Suite (Variante B)
+python3 -m wortuhr eval output/voll.txt --profile voll
+python3 -m wortuhr show output/kompakt.txt 3:45     # Zeit im Raster anzeigen
+python3 -m wortuhr generate --widths 9-15 --seconds 540 -o output/kompakt.txt
 python3 -m pytest                                  # Tests (pip install -r requirements-dev.txt)
 ```
 
@@ -31,8 +34,9 @@ python3 -m pytest                                  # Tests (pip install -r requi
 - `+` trennt Wortteile, die einzeln leuchten dürfen: `drei+vier+tel`, `vier+und+zwanzig`.
 - Nicht enthalten: `Minute(n)` ("fünf Minuten nach"), 24-Stunden-Zahlen, `kurz vor`, `gleich`.
 
-`eval` prüft gegen den vollen Wortschatz. Beim kompakten Raster sind dort Fehler bei den
-Nebenformen normal; wichtig ist dort "Minuten anzeigbar: 720/720".
+Die Standardform ist die erste in `variants()`: `viertel vier`, `halb vier`,
+`dreiviertel vier`, rund um die halbe Stunde `vor/nach halb`. `eval --profile kompakt`
+(Standard) prüft nur diese; Nebenformen aus den Beispielen werden gezählt, nicht gewertet.
 
 ## Algorithmus
 
