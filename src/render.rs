@@ -164,7 +164,7 @@ pub fn letter_size((cw, ch): (f64, f64)) -> (f64, f64) {
 pub(crate) const FILL: &str = "KMBLTARHPXOG";
 
 /// Leere Zellen mit unauffälligen Füllbuchstaben belegen.
-fn filled(layout: &Layout, row: usize, col: usize) -> char {
+pub(crate) fn filled(layout: &Layout, row: usize, col: usize) -> char {
     match layout.rows[row][col] {
         GAP => FILL.as_bytes()[(row * 7 + col * 5) % FILL.len()] as char,
         c => c,
