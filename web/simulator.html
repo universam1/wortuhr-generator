@@ -25,6 +25,11 @@
   svg text { stroke: none; fill: #3c3c3a; text-anchor: middle; transition: fill .25s; }
   .c.on text { fill: var(--licht, #ffd9a0); }
   input[type=range] { width: 100%; padding: 0; border: 0; background: none; }
+  /* reine Uhr-Ansicht (Bildschirmhintergrund) */
+  body.uhr { background: #0b0b0b; overflow: hidden; }
+  body.uhr main { max-width: none; margin: 0; padding: 0; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  body.uhr main > :not(svg) { display: none; }
+  body.uhr svg { width: 82vmin; height: 82vmin; max-height: none; }
 </style>
 </head>
 <body>
@@ -1123,8 +1128,35 @@ $('modus').addEventListener('change', () => stelle(minute));
 ['anfang', 'tag', 'autoFeierabend', 'autoMahlzeit'].forEach(id => $(id).addEventListener('change', () => zeige(gezeigt)));
 $('schrift').addEventListener('change', wende);
 $('licht').addEventListener('change', e => document.documentElement.style.setProperty('--licht', e.target.value));
-wende();
-jetzt();
+if (!document.body.classList.contains('uhr')) {
+  wende();
+  jetzt();
+} else {
+  // jede Minute neu gewürfelt, aus der Minute selbst: Neuzeichnen ändert nichts
+  halte();
+  let letzte;
+  const takt = () => {
+    const d = new Date(), nr = Math.floor(d / 60000);
+    if (nr === letzte) return;
+    letzte = nr;
+    let saat = nr;
+    const wuerfel = n => {
+      saat = (saat + 0x6D2B79F5) | 0;
+      let t = Math.imul(saat ^ (saat >>> 15), 1 | saat);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return Math.floor((t ^ (t >>> 14)) >>> 0) % n;
+    };
+    for (const id of ['anfang', 'schrift', 'licht']) $(id).selectedIndex = wuerfel($(id).options.length);
+    document.documentElement.style.setProperty('--licht', $('licht').value);
+    $('tag').value = d.getDay();
+    minute = d.getHours() * 60 + d.getMinutes();
+    wende();
+    zeige(wuerfel(formen.length));
+  };
+  takt();
+  setInterval(takt, 500);
+  document.addEventListener('visibilitychange', takt);
+}
 </script>
 </body>
 </html>

@@ -52,6 +52,12 @@ Das Raster dazu für 12 h mit allem (`output/a-extras.txt`):
 cargo run --release -- generate --extras -o output/a-extras.txt
 ```
 
+## Als Bildschirmhintergrund (macOS)
+
+`web/uhr/index.html` ist die reine Uhr: jede Minute zufällige Sprechweise, Satzanfang, Schrift und
+Lichtfarbe. In [Plash](https://sindresorhus.com/plash): Menüleistensymbol → "Add Website…" →
+"Local Website" → Ordner `web/uhr` wählen.
+
 ## Konstruktion (`src/construct.rs`)
 
 Die Sätze folgen einer festen Grammatik. "fünf nach fünf" braucht jedes Zahlwort zweimal,

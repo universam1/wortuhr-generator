@@ -176,7 +176,15 @@ fn run() -> Result<bool, String> {
         "simulator" => {
             let page = simulator::page()?;
             match &args.output {
-                Some(path) => std::fs::write(path, page).map_err(|e| format!("{path}: {e}"))?,
+                Some(path) => {
+                    std::fs::write(path, &page).map_err(|e| format!("{path}: {e}"))?;
+                    // daneben die reine Uhr-Ansicht für den Bildschirmhintergrund
+                    let dir = std::path::Path::new(path).with_file_name("uhr");
+                    let clock = page.replacen("<body>", "<body class=\"uhr\">", 1);
+                    std::fs::create_dir_all(&dir)
+                        .and_then(|()| std::fs::write(dir.join("index.html"), clock))
+                        .map_err(|e| format!("{}: {e}", dir.display()))?;
+                }
                 None => out += &page,
             }
         }
