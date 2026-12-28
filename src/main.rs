@@ -2,6 +2,7 @@ use std::process::ExitCode;
 use wortuhr::construct::construct;
 use wortuhr::evaluate::evaluate;
 use wortuhr::layout::Layout;
+use wortuhr::render::{svg, Front};
 use wortuhr::search::{search, Settings};
 use wortuhr::study;
 use wortuhr::vocab::{phrases, variants, Options, Stunden};
@@ -10,6 +11,7 @@ const HELP: &str = "wortuhr <Befehl>
   generate [-o DATEI] [--suche] [--breiten 9-22] [--sekunden 60] [Wortschatz]
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
+  render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
   corpus [Wortschatz]
   study [--sekunden 30]
 Wortschatz: --stunden 12|24|beide  --ohne GRUPPE,...  --raster 5  --standard
@@ -23,6 +25,9 @@ struct Args {
     seconds: Option<f64>,
     use_search: bool,
     all: bool,
+    cell: (f64, f64),
+    plate: f64,
+    time: Option<String>,
 }
 
 fn parse() -> Result<Args, String> {
@@ -34,6 +39,9 @@ fn parse() -> Result<Args, String> {
         seconds: None,
         use_search: false,
         all: false,
+        cell: (10.4, 16.0),
+        plate: 189.0,
+        time: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -43,6 +51,13 @@ fn parse() -> Result<Args, String> {
             "-o" => args.output = Some(value()?),
             "--suche" => args.use_search = true,
             "--alle" => args.all = true,
+            "--platte" => args.plate = value()?.parse().map_err(|_| bad())?,
+            "--zeit" => args.time = Some(value()?),
+            "--zelle" => {
+                let v = value()?;
+                let (w, h) = v.split_once('x').ok_or_else(bad)?;
+                args.cell = (w.parse().map_err(|_| bad())?, h.parse().map_err(|_| bad())?);
+            }
             "--standard" => args.options.nur_standard = true,
             "--sekunden" => args.seconds = Some(value()?.parse().map_err(|_| bad())?),
             "--raster" => args.options.raster = value()?.parse().map_err(|_| bad())?,
@@ -69,6 +84,13 @@ fn parse() -> Result<Args, String> {
         }
     }
     Ok(args)
+}
+
+fn clock(time: &str) -> Result<(u32, u32), String> {
+    time.split_once(':')
+        .and_then(|(h, m)| Some((h.parse::<u32>().ok()?, m.parse::<u32>().ok()?)))
+        .filter(|&(h, m)| h < 24 && m < 60)
+        .ok_or(format!("ungültige Uhrzeit: {time}"))
 }
 
 fn run() -> Result<bool, String> {
@@ -102,15 +124,29 @@ fn run() -> Result<bool, String> {
         "show" => {
             let layout = Layout::load(positional(1)?)?;
             let time = positional(2)?;
-            let (hour, minute) = time
-                .split_once(':')
-                .and_then(|(h, m)| Some((h.parse::<u32>().ok()?, m.parse::<u32>().ok()?)))
-                .filter(|&(h, m)| h < 24 && m < 60)
-                .ok_or(format!("ungültige Uhrzeit: {time}"))?;
+            let (hour, minute) = clock(time)?;
             let found = variants(hour, minute, &args.options);
             for phrase in found.iter().take(if args.all { found.len() } else { 1 }) {
                 let shown = layout.find(phrase).map_or("(nicht ablesbar)".into(), |h| layout.render(&h));
                 out += &format!("{}\n{shown}\n\n", phrase.replace('+', ""));
+            }
+        }
+        "render" => {
+            let layout = Layout::load(positional(1)?)?;
+            let lit = match &args.time {
+                Some(time) => {
+                    let (hour, minute) = clock(time)?;
+                    let phrase = variants(hour, minute, &args.options).into_iter().next();
+                    let phrase = phrase.ok_or("Zeit ist nicht sagbar")?;
+                    layout.find(&phrase).ok_or(format!("nicht ablesbar: {phrase}"))?
+                }
+                None => vec![],
+            };
+            let front = Front { cell: args.cell, plate: args.plate };
+            let picture = svg(&layout, &front, &lit)?;
+            match &args.output {
+                Some(path) => std::fs::write(path, picture).map_err(|e| format!("{path}: {e}"))?,
+                None => out += &picture,
             }
         }
         "corpus" => out += &(phrases(&args.options)?.join("\n") + "\n"),

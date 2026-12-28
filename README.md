@@ -71,6 +71,18 @@ Angeschaut, kein Code übernommen: [ni-m/wordclock-mech](https://github.com/ni-m
 [ESPWortuhr/Wortuhr](https://github.com/ESPWortuhr/Wortuhr),
 [AlessioM/TimePiece](https://github.com/AlessioM/TimePiece).
 
+## Frontplatte simulieren
+
+`render` zeichnet die Front mit eigener Schablonenschrift (`src/render.rs`, Strich 1,4 mm,
+Steg 1 mm) und bricht ab, wenn eine Innenfläche herausfallen würde.
+
+```bash
+cargo run --release -- generate --breiten 17 -o /tmp/g17.txt
+cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.svg
+```
+
+![Vergleich](docs/front/vergleich.png)
+
 ## Später
 
-CAD (Frontplatte mit frei wählbarer Größe, Schablonenschrift für O, A, R).
+CAD (Frontplatte als Volumenmodell, Lichtgitter mit Aussparungen für die LED-Streifen).

@@ -3,6 +3,7 @@
 pub mod construct;
 pub mod evaluate;
 pub mod layout;
+pub mod render;
 pub mod search;
 pub mod study;
 pub mod vocab;

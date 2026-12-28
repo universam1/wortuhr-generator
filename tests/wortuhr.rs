@@ -85,3 +85,12 @@ fn suche_findet_kleines_beispiel() {
     let layout = search(&texts, (9, 9), Settings { seconds: 0.2, ..Settings::default() }).unwrap();
     assert!(texts.iter().all(|t| layout.find(t).is_some()));
 }
+
+#[test]
+fn schablonenschrift_hat_keine_inseln() {
+    for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ".chars() {
+        for (width, height) in [(6.4, 10.9), (7.5, 7.4), (7.4, 8.2)] {
+            assert_eq!(wortuhr::render::has_island(c, width, height), Ok(false), "{c}");
+        }
+    }
+}
