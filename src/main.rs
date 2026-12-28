@@ -14,7 +14,7 @@ const HELP: &str = "wortuhr <Befehl>
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
-  cad DATEI -o MAKRO.FCMacro [--zelle BxH] [--kachel SxZ] [--teile NxM]
+  cad DATEI -o MAKRO.FCMacro [--kachel SxZ] [--teile NxM] [--schrift michroma]
   simulator -o HTML
   corpus [Wortschatz]
   study [--sekunden 30]
@@ -32,6 +32,7 @@ struct Args {
     all: bool,
     cell: Option<(f64, f64)>,
     tiles: Teilung,
+    font: String,
     plate: f64,
     time: Option<String>,
 }
@@ -48,6 +49,7 @@ fn parse() -> Result<Args, String> {
         all: false,
         cell: None,
         tiles: Teilung::default(),
+        font: "michroma".into(),
         plate: 189.0,
         time: None,
     };
@@ -63,6 +65,7 @@ fn parse() -> Result<Args, String> {
             "--platte" => args.plate = value()?.parse().map_err(|_| bad())?,
             "--zeit" => args.time = Some(value()?),
             "--zelle" => args.cell = Some(pair(&value()?).ok_or_else(bad)?),
+            "--schrift" => args.font = value()?,
             "--kachel" => args.tiles.cells = pair(&value()?).ok_or_else(bad)?,
             "--teile" => args.tiles.tiles = pair(&value()?).ok_or_else(bad)?,
             "--standard" => args.options.nur_standard = true,
@@ -166,8 +169,7 @@ fn run() -> Result<bool, String> {
         }
         "cad" => {
             let layout = Layout::load(positional(1)?)?;
-            let cell = args.cell.unwrap_or((cad::LED_PITCH, cad::LED_PITCH));
-            let script = cad::script(&layout, cell, args.tiles)?;
+            let script = cad::script(&layout, args.tiles, &args.font)?;
             match &args.output {
                 Some(path) => std::fs::write(path, script).map_err(|e| format!("{path}: {e}"))?,
                 None => out += &script,

@@ -17,12 +17,12 @@ FRONT_D = 1.6        # Dicke der Front
 GITTER_H = 7.0       # Tiefe des Lichtgitters hinter der Front
 WAND = 1.2           # Stege im Gitter
 AUSSENWAND = 1.6     # Rand ohne Nachbarkachel
-NUTWAND = 2.4        # Kachelwand mit Nut
+NUTWAND = 2.1        # Kachelwand mit Nut
 FEDERWAND = 1.2      # Kachelwand mit Feder
 FUGE = 0.1           # Spalt zwischen zwei Kacheln
-FEDER_T = 1.2        # wie weit die Feder vorsteht
+FEDER_T = 1.0        # wie weit die Feder vorsteht
 FEDER_FUSS = 3.2     # Höhe der Feder an der Wand
-FEDER_KOPF = 0.8     # Höhe an der Spitze (45°-Flanken, druckt ohne Stützen)
+FEDER_KOPF = 1.2     # Höhe an der Spitze (45°-Flanken, druckt ohne Stützen)
 SPIEL_Z = 0.1        # Luft je Seite von vorn nach hinten (bestimmt, wie bündig die Front ist)
 SPIEL_T = 0.25       # Luft zwischen Federspitze und Nutgrund
 STREIFEN_B = 10.6    # Aussparung für den LED-Streifen (IP65-Streifen: 12.6)
@@ -46,22 +46,39 @@ def kante(i, anzahl, zellen, mass):
     return a, b, davor, danach
 
 
+def flaeche(zug):
+    punkte = [V(x, y, -1) for x, y in zug]
+    punkte = [p for n, p in enumerate(punkte) if (p - punkte[n - 1]).Length > 1e-3]
+    return Part.Face(Part.makePolygon(punkte + [punkte[0]]))
+
+
+def umlauf(zug):
+    """Vorzeichenbehaftete Fläche: Außenkonturen und Löcher laufen entgegengesetzt."""
+    return sum(ax * by - bx * ay for (ax, ay), (bx, by) in zip(zug, zug[1:] + zug[:1]))
+
+
+def schlitz(zuege, stege):
+    """Ausschnitt eines Buchstabens durch die Front, ohne seine Stege."""
+    aussen = umlauf(max(zuege, key=lambda z: abs(umlauf(z)))) > 0
+    voll = [flaeche(z) for z in zuege if (umlauf(z) > 0) == aussen]
+    loecher = [flaeche(z) for z in zuege if (umlauf(z) > 0) != aussen]
+    form = voll[0].fuse(voll[1:]) if len(voll) > 1 else voll[0]
+    if loecher:
+        form = form.cut(Part.makeCompound(loecher))
+    # nur durch die Front, die Stege des Gitters dahinter bleiben ganz
+    koerper = Part.makeCompound([f.extrude(V(0, 0, FRONT_D + 1)) for f in form.Faces])
+    if stege:
+        koerper = koerper.cut(Part.makeCompound(
+            [box(x, x + b, y, y + h, -2, FRONT_D + 2) for x, y, b, h in stege]))
+    return koerper.Solids
+
+
 def schlitze(i, j):
     """Körper aller Buchstabenschlitze einer Kachel."""
     teile = []
-    for spalte, zeile, _zeichen, zuege in BUCHSTABEN:
-        if spalte // KACHEL_S != i or zeile // KACHEL_Z != j:
-            continue
-        for zug in zuege:
-            for (ax, ay), (bx, by) in zip(zug, zug[1:]):
-                a, b = V(ax, ay, -1), V(bx, by, -1)
-                quer = V(-(b - a).y, (b - a).x, 0)
-                quer.normalize()
-                quer *= STRICH / 2
-                teile.append(prisma([a + quer, b + quer, b - quer, a - quer],
-                                    V(0, 0, FRONT_D + 2)))
-            for px, py in zug[1:-1]:  # runde Ecken
-                teile.append(Part.makeCylinder(STRICH / 2, FRONT_D + 2, V(px, py, -1)))
+    for spalte, zeile, _zeichen, zuege, stege in BUCHSTABEN:
+        if spalte // KACHEL_S == i and zeile // KACHEL_Z == j:
+            teile += schlitz(zuege, stege)
     return teile
 
 

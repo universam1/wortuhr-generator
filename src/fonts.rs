@@ -38,6 +38,8 @@ pub const SCHRIFTEN: [(&str, &str); 15] = [
 pub struct Glyph {
     /// SVG-Pfad der Kontur
     pub path: String,
+    /// dieselbe Kontur als Polygone (für das CAD)
+    pub polys: Vec<Vec<(f64, f64)>>,
     /// Verbreiterung der Kontur nach außen
     pub offset: f64,
     /// Stege: (x, y, Breite, Höhe)
@@ -307,7 +309,7 @@ fn glyph(face: &Face, c: char, cap: f64, use_font: bool) -> Result<(Glyph, Raste
         let mut raster = Raster::fill(&pen.polys).grow(offset, true);
         let bridges = raster.bridge();
         if raster.hairlines() <= 0.1 || step == 3 {
-            return Ok((Glyph { path: pen.path, offset, bridges }, raster));
+            return Ok((Glyph { path: pen.path, polys: pen.polys, offset, bridges }, raster));
         }
         step += 1;
     }
