@@ -46,17 +46,6 @@ def teil_bei(s, z):
     return SCHNITT[z][s] if 0 <= s < SPALTEN and 0 <= z < ZEILEN else None
 
 
-def reihe(teil):
-    return (ord(teil) - ord("A")) // TEILE_JE_REIHE
-
-
-def mit_feder(a, b, senkrecht):
-    """Gesteckt wird erst in der Reihe seitlich, dann Reihe an Reihe. Nur Kanten quer
-    zur Steckrichtung tragen Feder und Nut; die Zahnflanken stoßen stumpf, sonst
-    ließen sich die Zähne nicht ineinanderschieben."""
-    return (reihe(a) == reihe(b)) == senkrecht
-
-
 def flaeche(zug):
     punkte = [V(x, y, -1) for x, y in zug]
     punkte = [p for n, p in enumerate(punkte) if (p - punkte[n - 1]).Length > 1e-3]
@@ -95,8 +84,6 @@ def wand(teil, s, z, ds, dz):
         return AUSSENWAND
     if nachbar == teil:
         return WAND / 2
-    if not mit_feder(teil, nachbar, ds != 0):
-        return FUGE / 2 + WAND
     return FUGE / 2 + (FEDERWAND if ds + dz > 0 else NUTWAND)
 
 
@@ -140,12 +127,13 @@ def puzzleteil(teil):
              -1, z1 + 1) for s, z in sorted(fremde)]))
     form = form.cut(Part.makeCompound(hohl))
 
-    # Kanten mit Feder (Nachbar rechts/unten) und mit Nut (Nachbar links/oben)
+    # Kanten mit Feder (Nachbar rechts/unten) und mit Nut (Nachbar links/oben). An den
+    # Zahnflanken längs der Steckrichtung gleitet die Feder durch die offene Nut.
     kanten = {}
     for s, z in eigene:
         for ds, dz in ((1, 0), (0, 1), (-1, 0), (0, -1)):
             nachbar = teil_bei(s + ds, z + dz)
-            if nachbar in (None, teil) or not mit_feder(teil, nachbar, ds != 0):
+            if nachbar in (None, teil):
                 continue
             senkrecht = ds != 0
             linie = s + (ds > 0) if senkrecht else z + (dz > 0)
@@ -218,12 +206,15 @@ def exportieren(doc, teile, ordner):
         netze[name].write(os.path.join(ordner, name + ".stl"))
     # Druckplatte mit den vier Probeteilen, 2 x 2
     proben = [netze["teil_" + t].copy() for t in PROBE]
-    breite = max(m.BoundBox.XLength for m in proben) + 4
-    hoehe = max(m.BoundBox.YLength for m in proben) + 4
-    for n, m in enumerate(proben):
-        b = m.BoundBox
-        m.translate(n % 2 * breite - b.XMin, n // 2 * hoehe - b.YMin, 0)
-        platte.addMesh(m)
+    y = 0
+    for reihe_ab in (proben[:2], proben[2:]):  # je Reihe dicht, sonst passt es nicht aufs Bett
+        x = 0
+        for m in reihe_ab:
+            b = m.BoundBox
+            m.translate(x - b.XMin, y - b.YMin, 0)
+            x += b.XLength + 4
+            platte.addMesh(m)
+        y += max(m.BoundBox.YLength for m in reihe_ab) + 4
     platte.write(os.path.join(ordner, "druckplatte_" + "".join(PROBE) + ".stl"))
     Part.export(list(doc.Objects), os.path.join(ordner, "zusammenbau.step"))
     doc.saveAs(os.path.join(ordner, "wortuhr.FCStd"))

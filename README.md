@@ -111,21 +111,23 @@ cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.
 
 ![Testdruck](docs/cad/testdruck.png)
 
-Vier Kacheln zu je 3 x 2 Zellen (zusammen 100 x 67 mm, 8,6 mm tief) für WS2812b mit 60 LEDs/m.
+Die ganze Front (17 x 11) in 15 verzahnten Puzzleteilen, 8,6 mm tief, für WS2812b mit 60 LEDs/m.
 Front (1,6 mm, Michroma mit Stegen) und Lichtgitter (7 mm) sind ein Teil. Transparentpapier wird
-als Schnipsel (ca. 15 x 15 mm) von hinten in die Zellen gelegt. Die Kacheln greifen mit Feder
-und Nut ineinander.
+als Schnipsel (ca. 15 x 15 mm) von hinten in die Zellen gelegt. Der Schnitt steht in
+`cad/schnitt-17x11.txt`.
 
 ```bash
-cargo run --release -- cad output/voll.txt -o cad/testdruck.FCMacro
+cargo run --release -- cad output/a-17x11.txt -o cad/testdruck.FCMacro
 WORTUHR_STL=cad/stl freecadcmd cad/testdruck.FCMacro   # oder in FreeCAD als Makro ausführen
 ```
 
-Ergebnis in `cad/stl/`: ein STL je Teil, `alle_teile.stl` (eine Druckplatte), STEP und FCStd.
-Passungen und Maße stehen oben in `cad/wortuhr_cad.py`; Raster mit `--zelle`, `--kachel`, `--teile`.
+Ergebnis in `cad/stl/`: ein STL je Teil (`teil_A.stl` bis `teil_O.stl`), `druckplatte_ABFG.stl`
+(vier Probeteile, 156 x 156 mm), STEP und FCStd. Passungen und Maße stehen oben in
+`cad/wortuhr_cad.py`. Prüfen (aus `cad/`): `freecadcmd pruefen.py`.
 
-Drucken: ohne Stützen, so wie die STL liegen (Sichtseite auf dem Bett). Zusammenbau: erst je
-zwei Kacheln seitlich zusammenschieben, dann die beiden Paare.
+Drucken: ohne Stützen, so wie die STL liegen (Sichtseite auf dem Bett). Zusammenbau mit der
+Rückseite nach oben: in jeder Reihe die Teile von links nach rechts seitlich aneinanderschieben,
+dann die nächste Reihe von hinten an die fertige schieben.
 
 Zu prüfen: Sitz von Feder und Nut, Streifen in der Aussparung, Gleichmäßigkeit des Lichts hinter
 dem Papier, Lesbarkeit der Schrift.
