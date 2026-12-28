@@ -12,27 +12,22 @@ pub const LED_PITCH: f64 = 1000.0 / 60.0;
 
 const BUILDER: &str = include_str!("../cad/wortuhr_cad.py");
 
-#[derive(Clone, Copy, Debug)]
-pub struct Teilung {
-    /// Zellen je Kachel (Spalten, Zeilen)
-    pub cells: (usize, usize),
-    /// Kacheln (nebeneinander, untereinander)
-    pub tiles: (usize, usize),
-}
+/// Zerlegung der 17 x 11-Front in Puzzleteile: je Zelle ein Buchstabe A..,
+/// `TEILE_JE_REIHE` Teile nebeneinander.
+pub const SCHNITT: &str = include_str!("../cad/schnitt-17x11.txt");
+const TEILE_JE_REIHE: usize = 5;
 
-impl Default for Teilung {
-    /// Testdruck: vier kleine Kacheln mit einer Kreuzfuge.
-    fn default() -> Self {
-        Teilung { cells: (3, 2), tiles: (2, 2) }
+/// Makro für die Teile aus `schnitt`; dessen Größe bestimmt den Ausschnitt ab links oben.
+pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, String> {
+    let cut: Vec<&str> = schnitt.split_whitespace().collect();
+    let (rows, cols) = (cut.len(), cut.first().map_or(0, |r| r.len()));
+    let valid = |r: &&str| r.len() == cols && r.bytes().all(|b| b.is_ascii_uppercase());
+    if rows == 0 || !cut.iter().all(valid) {
+        return Err("Schnitt: Zeilen aus Großbuchstaben, alle gleich lang".into());
     }
-}
-
-/// Makro für den Ausschnitt des Rasters ab links oben.
-pub fn script(layout: &Layout, split: Teilung, schrift: &str) -> Result<String, String> {
-    let (cols, rows) = (split.cells.0 * split.tiles.0, split.cells.1 * split.tiles.1);
-    if cols == 0 || rows == 0 || cols > layout.width() || rows > layout.height() {
+    if cols != layout.width() || rows != layout.height() {
         return Err(format!(
-            "Ausschnitt {cols} x {rows} passt nicht in das Raster {} x {}",
+            "Schnitt {cols} x {rows} passt nicht zum Raster {} x {}",
             layout.width(),
             layout.height()
         ));
@@ -77,9 +72,8 @@ pub fn script(layout: &Layout, split: Teilung, schrift: &str) -> Result<String, 
     Ok(format!(
         "# Erzeugt mit `wortuhr cad`; Änderungen besser in cad/wortuhr_cad.py.\n\
          ZELLE_B, ZELLE_H = {cw:.4}, {ch:.4}\n\
-         KACHEL_S, KACHEL_Z = {}, {}\n\
-         TEILE_X, TEILE_Y = {}, {}\n\
-         BUCHSTABEN = [\n{letters}]\n\n{BUILDER}",
-        split.cells.0, split.cells.1, split.tiles.0, split.tiles.1
+         TEILE_JE_REIHE = {TEILE_JE_REIHE}\n\
+         SCHNITT = {cut:?}\n\
+         BUCHSTABEN = [\n{letters}]\n\n{BUILDER}"
     ))
 }

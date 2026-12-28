@@ -1,5 +1,5 @@
 use std::process::ExitCode;
-use wortuhr::cad::{self, Teilung};
+use wortuhr::cad;
 use wortuhr::construct::{construct, construct_extras};
 use wortuhr::evaluate::evaluate;
 use wortuhr::layout::Layout;
@@ -14,7 +14,7 @@ const HELP: &str = "wortuhr <Befehl>
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
-  cad DATEI -o MAKRO.FCMacro [--kachel SxZ] [--teile NxM] [--schrift michroma]
+  cad DATEI -o MAKRO.FCMacro [--schnitt DATEI] [--schrift michroma]
   simulator -o HTML
   corpus [Wortschatz]
   study [--sekunden 30]
@@ -31,7 +31,7 @@ struct Args {
     extras: bool,
     all: bool,
     cell: Option<(f64, f64)>,
-    tiles: Teilung,
+    cut: Option<String>,
     font: String,
     plate: f64,
     time: Option<String>,
@@ -48,7 +48,7 @@ fn parse() -> Result<Args, String> {
         extras: false,
         all: false,
         cell: None,
-        tiles: Teilung::default(),
+        cut: None,
         font: "michroma".into(),
         plate: 189.0,
         time: None,
@@ -66,8 +66,7 @@ fn parse() -> Result<Args, String> {
             "--zeit" => args.time = Some(value()?),
             "--zelle" => args.cell = Some(pair(&value()?).ok_or_else(bad)?),
             "--schrift" => args.font = value()?,
-            "--kachel" => args.tiles.cells = pair(&value()?).ok_or_else(bad)?,
-            "--teile" => args.tiles.tiles = pair(&value()?).ok_or_else(bad)?,
+            "--schnitt" => args.cut = Some(value()?),
             "--standard" => args.options.nur_standard = true,
             "--sekunden" => args.seconds = Some(value()?.parse().map_err(|_| bad())?),
             "--raster" => args.options.raster = value()?.parse().map_err(|_| bad())?,
@@ -169,7 +168,11 @@ fn run() -> Result<bool, String> {
         }
         "cad" => {
             let layout = Layout::load(positional(1)?)?;
-            let script = cad::script(&layout, args.tiles, &args.font)?;
+            let cut = match &args.cut {
+                Some(path) => std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
+                None => cad::SCHNITT.into(),
+            };
+            let script = cad::script(&layout, &cut, &args.font)?;
             match &args.output {
                 Some(path) => std::fs::write(path, script).map_err(|e| format!("{path}: {e}"))?,
                 None => out += &script,

@@ -38,12 +38,23 @@ def prisma(punkte, richtung):
     return flaeche.extrude(richtung)
 
 
-def kante(i, anzahl, zellen, mass):
-    """Lage der Kachel i entlang einer Achse: (Anfang, Ende, Nachbar davor, danach)."""
-    davor, danach = i > 0, i < anzahl - 1
-    a = i * zellen * mass + (FUGE / 2 if davor else 0)
-    b = (i + 1) * zellen * mass - (FUGE / 2 if danach else 0)
-    return a, b, davor, danach
+ZEILEN, SPALTEN = len(SCHNITT), len(SCHNITT[0])
+NAMEN = sorted({teil for zeile in SCHNITT for teil in zeile})
+
+
+def teil_bei(s, z):
+    return SCHNITT[z][s] if 0 <= s < SPALTEN and 0 <= z < ZEILEN else None
+
+
+def reihe(teil):
+    return (ord(teil) - ord("A")) // TEILE_JE_REIHE
+
+
+def mit_feder(a, b, senkrecht):
+    """Gesteckt wird erst in der Reihe seitlich, dann Reihe an Reihe. Nur Kanten quer
+    zur Steckrichtung tragen Feder und Nut; die Zahnflanken stoßen stumpf, sonst
+    ließen sich die Zähne nicht ineinanderschieben."""
+    return (reihe(a) == reihe(b)) == senkrecht
 
 
 def flaeche(zug):
@@ -73,86 +84,116 @@ def schlitz(zuege, stege):
     return koerper.Solids
 
 
-def schlitze(i, j):
-    """Körper aller Buchstabenschlitze einer Kachel."""
-    teile = []
-    for spalte, zeile, _zeichen, zuege, stege in BUCHSTABEN:
-        if spalte // KACHEL_S == i and zeile // KACHEL_Z == j:
-            teile += schlitz(zuege, stege)
-    return teile
+def zellen(teil):
+    return [(s, z) for z in range(ZEILEN) for s in range(SPALTEN) if SCHNITT[z][s] == teil]
 
 
-def kachel(i, j):
-    x0, x1, links, rechts = kante(i, TEILE_X, KACHEL_S, ZELLE_B)
-    y0, y1, oben, unten = kante(j, TEILE_Y, KACHEL_Z, ZELLE_H)
-    z0, z1 = FRONT_D, FRONT_D + GITTER_H  # Zellen von z0 bis z1
-    wl = NUTWAND if links else AUSSENWAND
-    wo = NUTWAND if oben else AUSSENWAND
-    wr = FEDERWAND if rechts else AUSSENWAND
-    wu = FEDERWAND if unten else AUSSENWAND
+def wand(teil, s, z, ds, dz):
+    """Wandstärke der Zelle (s, z) auf der Seite zum Nachbarn (s + ds, z + dz)."""
+    nachbar = teil_bei(s + ds, z + dz)
+    if nachbar is None:
+        return AUSSENWAND
+    if nachbar == teil:
+        return WAND / 2
+    if not mit_feder(teil, nachbar, ds != 0):
+        return FUGE / 2 + WAND
+    return FUGE / 2 + (FEDERWAND if ds + dz > 0 else NUTWAND)
 
-    innen = box(x0 + wl, x1 - wr, y0 + wo, y1 - wu, z0, z1)
-    teil = box(x0, x1, y0, y1, 0, z1).cut(innen)
-    stege = []
-    for s in range(1, KACHEL_S):
-        x = (i * KACHEL_S + s) * ZELLE_B
-        stege.append(box(x - WAND / 2, x + WAND / 2, y0, y1, z0, z1))
-    for z in range(1, KACHEL_Z):
-        y = (j * KACHEL_Z + z) * ZELLE_H
-        stege.append(box(x0, x1, y - WAND / 2, y + WAND / 2, z0, z1))
-    teil = teil.fuse(stege).cut(Part.makeCompound(schlitze(i, j)))
 
-    # LED-Streifen: von hinten in alle senkrechten Wände eingelassen
-    for z in range(KACHEL_Z):
-        y = (j * KACHEL_Z + z + 0.5) * ZELLE_H
-        teil = teil.cut(box(x0 - 1, x1 + 1, y - STREIFEN_B / 2, y + STREIFEN_B / 2,
-                            z1 - STREIFEN_T, z1 + 1))
+def laeufe(kanten):
+    """Aneinanderstoßende Einheitskanten zu (Linie, Anfang, Ende) zusammenfassen."""
+    ergebnis = []
+    for linie, pos in sorted(kanten):
+        if ergebnis and ergebnis[-1][0] == linie and ergebnis[-1][2] == pos:
+            ergebnis[-1][2] = pos + 1
+        else:
+            ergebnis.append([linie, pos, pos + 1])
+    return ergebnis
+
+
+def puzzleteil(teil):
+    z0, z1 = FRONT_D, FRONT_D + GITTER_H
+    eigene = zellen(teil)
+    fremde = set()
+    koerper, hohl = [], []
+    for s, z in eigene:
+        x0, x1, y0, y1 = s * ZELLE_B, (s + 1) * ZELLE_B, z * ZELLE_H, (z + 1) * ZELLE_H
+        koerper.append(box(x0, x1, y0, y1, 0, z1))
+        innen = box(x0 + wand(teil, s, z, -1, 0), x1 - wand(teil, s, z, 1, 0),
+                    y0 + wand(teil, s, z, 0, -1), y1 - wand(teil, s, z, 0, 1), z0, z1 + 1)
+        ecken = []
+        for ds in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                nachbar = teil_bei(s + ds, z + dz)
+                if nachbar not in (None, teil):
+                    fremde.add((s + ds, z + dz))
+                    if ds and dz:  # Eckpfosten, wo nur diagonal ein anderes Teil liegt
+                        x, y = (x1 if ds > 0 else x0), (y1 if dz > 0 else y0)
+                        r = NUTWAND
+                        ecken.append(box(x - r, x + r, y - r, y + r, z0 - 1, z1 + 2))
+        hohl.append(innen.cut(Part.makeCompound(ecken)) if ecken else innen)
+
+    form = koerper[0].fuse(koerper[1:]).removeSplitter()
+    g = FUGE / 2
+    form = form.cut(Part.makeCompound(
+        [box(s * ZELLE_B - g, (s + 1) * ZELLE_B + g, z * ZELLE_H - g, (z + 1) * ZELLE_H + g,
+             -1, z1 + 1) for s, z in sorted(fremde)]))
+    form = form.cut(Part.makeCompound(hohl))
+
+    # Kanten mit Feder (Nachbar rechts/unten) und mit Nut (Nachbar links/oben)
+    kanten = {}
+    for s, z in eigene:
+        for ds, dz in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            nachbar = teil_bei(s + ds, z + dz)
+            if nachbar in (None, teil) or not mit_feder(teil, nachbar, ds != 0):
+                continue
+            senkrecht = ds != 0
+            linie = s + (ds > 0) if senkrecht else z + (dz > 0)
+            kanten.setdefault((senkrecht, ds + dz > 0), []).append((linie, z if senkrecht else s))
 
     zm = z0 + GITTER_H / 2
     fuss, kopf = FEDER_FUSS / 2, FEDER_KOPF / 2
-    h = fuss + SPIEL_Z  # halbe Höhe der Nut an der Wand
-    ecke = 2.0
-
-    # Feder rechts (läuft in y) und unten (läuft in x)
-    if rechts:
-        teil = teil.fuse(prisma(
-            [V(x1, y0 + ecke, zm - fuss), V(x1 + FEDER_T, y0 + ecke, zm - kopf),
-             V(x1 + FEDER_T, y0 + ecke, zm + kopf), V(x1, y0 + ecke, zm + fuss)],
-            V(0, y1 - y0 - 2 * ecke, 0)))
-    if unten:
-        teil = teil.fuse(prisma(
-            [V(x0 + ecke, y1, zm - fuss), V(x0 + ecke, y1 + FEDER_T, zm - kopf),
-             V(x0 + ecke, y1 + FEDER_T, zm + kopf), V(x0 + ecke, y1, zm + fuss)],
-            V(x1 - x0 - 2 * ecke, 0, 0)))
-
-    # Nut links und oben, über die ganze Kante offen
-    # Gegenprofil zur Feder, je Seite um SPIEL_Z höher; Nutgrund bei a + tiefe
+    h = fuss + SPIEL_Z       # halbe Höhe der Nut an der Wand
     tiefe = FEDER_T + SPIEL_T
-    if links:
-        a = x0 - FUGE
-        teil = teil.cut(prisma(
-            [V(a, y0 - 1, zm - h), V(a, y0 - 1, zm + h),
-             V(a + tiefe, y0 - 1, zm + h - tiefe), V(a + tiefe, y0 - 1, zm - h + tiefe)],
-            V(0, y1 - y0 + 2, 0)))
-    if oben:
-        a = y0 - FUGE
-        teil = teil.cut(prisma(
-            [V(x0 - 1, a, zm - h), V(x0 - 1, a, zm + h),
-             V(x0 - 1, a + tiefe, zm + h - tiefe), V(x0 - 1, a + tiefe, zm - h + tiefe)],
-            V(x1 - x0 + 2, 0, 0)))
-    return teil.removeSplitter()
+    ecke = 2.0
+    for (senkrecht, feder), liste in sorted(kanten.items()):
+        quer, lang = (ZELLE_B, ZELLE_H) if senkrecht else (ZELLE_H, ZELLE_B)
+        for linie, anfang, ende in laeufe(liste):
+            a = linie * quer - FUGE / 2          # Stirnfläche auf der Federseite
+            if feder:
+                von, bis = anfang * lang + ecke, ende * lang - ecke
+                profil = [(a, zm - fuss), (a + FEDER_T, zm - kopf),
+                          (a + FEDER_T, zm + kopf), (a, zm + fuss)]
+            else:
+                von, bis = anfang * lang - 0.5, ende * lang + 0.5
+                profil = [(a, zm - h), (a, zm + h),
+                          (a + tiefe, zm + h - tiefe), (a + tiefe, zm - h + tiefe)]
+            if senkrecht:
+                p = prisma([V(u, von, w) for u, w in profil], V(0, bis - von, 0))
+            else:
+                p = prisma([V(von, u, w) for u, w in profil], V(bis - von, 0, 0))
+            form = form.fuse(p) if feder else form.cut(p)
+
+    # LED-Streifen: von hinten in alle senkrechten Wände eingelassen
+    schnitte = []
+    for s, z in eigene:
+        y = (z + 0.5) * ZELLE_H
+        schnitte.append(box(s * ZELLE_B - 1.5, (s + 1) * ZELLE_B + 1.5,
+                            y - STREIFEN_B / 2, y + STREIFEN_B / 2, z1 - STREIFEN_T, z1 + 1))
+    for spalte, zeile, _zeichen, zuege, stege in BUCHSTABEN:
+        if SCHNITT[zeile][spalte] == teil:
+            schnitte += schlitz(zuege, stege)
+    return form.cut(Part.makeCompound(schnitte)).removeSplitter()
 
 
 def bauen():
     doc = App.newDocument("Wortuhr")
     teile = {}
-    for j in range(TEILE_Y):
-        for i in range(TEILE_X):
-            name = f"kachel_z{j + 1}_s{i + 1}"
-            form = kachel(i, j)
-            objekt = doc.addObject("Part::Feature", name)
-            objekt.Shape = form
-            teile[name] = form
+    for teil in NAMEN:
+        form = puzzleteil(teil)
+        objekt = doc.addObject("Part::Feature", "teil_" + teil)
+        objekt.Shape = form
+        teile["teil_" + teil] = form
     doc.recompute()
     return doc, teile
 
@@ -164,21 +205,26 @@ def netz(form):
     return MeshPart.meshFromShape(Shape=form, LinearDeflection=0.05, AngularDeflection=0.3)
 
 
+# die vier Teile links oben, die an einer Ecke zusammentreffen
+PROBE = ["A", "B", chr(ord("A") + TEILE_JE_REIHE), chr(ord("B") + TEILE_JE_REIHE)]
+
+
 def exportieren(doc, teile, ordner):
     os.makedirs(ordner, exist_ok=True)
     platte = Mesh.Mesh()
-    abstand = 4.0
-    breite = KACHEL_S * ZELLE_B + FEDER_T + abstand
-    hoehe = KACHEL_Z * ZELLE_H + FEDER_T + abstand
-    for n, (name, form) in enumerate(sorted(teile.items())):
-        m = netz(form)
-        m.write(os.path.join(ordner, name + ".stl"))
-        # Sammelplatte: Teile in Spalten nebeneinander
-        je_reihe = max(1, int(180 // breite))
-        b = form.BoundBox
-        m.translate(n % je_reihe * breite - b.XMin, n // je_reihe * hoehe - b.YMin, 0)
+    netze = {}
+    for name, form in sorted(teile.items()):
+        netze[name] = netz(form)
+        netze[name].write(os.path.join(ordner, name + ".stl"))
+    # Druckplatte mit den vier Probeteilen, 2 x 2
+    proben = [netze["teil_" + t].copy() for t in PROBE]
+    breite = max(m.BoundBox.XLength for m in proben) + 4
+    hoehe = max(m.BoundBox.YLength for m in proben) + 4
+    for n, m in enumerate(proben):
+        b = m.BoundBox
+        m.translate(n % 2 * breite - b.XMin, n // 2 * hoehe - b.YMin, 0)
         platte.addMesh(m)
-    platte.write(os.path.join(ordner, "alle_teile.stl"))
+    platte.write(os.path.join(ordner, "druckplatte_" + "".join(PROBE) + ".stl"))
     Part.export(list(doc.Objects), os.path.join(ordner, "zusammenbau.step"))
     doc.saveAs(os.path.join(ordner, "wortuhr.FCStd"))
     return platte
@@ -189,5 +235,5 @@ ZIEL = os.environ.get("WORTUHR_STL") or os.path.join(
     os.path.dirname(os.path.abspath(globals().get("__file__", "."))), "stl")
 PLATTE = exportieren(DOC, TEILE, ZIEL)
 App.Console.PrintMessage(
-    f"{len(TEILE)} Teile nach {ZIEL}; Sammelplatte "
+    f"{len(TEILE)} Teile nach {ZIEL}; Probeplatte "
     f"{PLATTE.BoundBox.XLength:.0f} x {PLATTE.BoundBox.YLength:.0f} mm\n")

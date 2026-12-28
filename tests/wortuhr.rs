@@ -96,13 +96,13 @@ fn schablonenschrift_hat_keine_inseln() {
 }
 
 #[test]
-fn cad_makro_enthaelt_den_ausschnitt() {
-    use wortuhr::cad::{script, Teilung};
-    let layout = Layout::parse(include_str!("../output/voll.txt")).unwrap();
-    let makro = script(&layout, Teilung::default(), "michroma").unwrap();
-    assert_eq!(makro.lines().filter(|l| l.starts_with("    (") && l.contains(", \"")).count(), 24);
-    let zu_gross = Teilung { cells: (9, 9), tiles: (2, 2) };
-    assert!(script(&layout, zu_gross, "michroma").is_err());
+fn cad_makro_enthaelt_alle_teile() {
+    use wortuhr::cad::{script, SCHNITT};
+    let layout = load("a-17x11");
+    let makro = script(&layout, SCHNITT, "michroma").unwrap();
+    assert_eq!(makro.lines().filter(|l| l.starts_with("    (") && l.contains(", \"")).count(), 17 * 11);
+    assert!(('A'..='O').all(|teil| SCHNITT.contains(teil)));
+    assert!(script(&load("voll"), SCHNITT, "michroma").is_err());
 }
 
 #[test]
