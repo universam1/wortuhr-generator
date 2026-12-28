@@ -134,3 +134,14 @@ fn serifenschablone_hat_keine_inseln() {
         assert!(!islands(&outline_serif(c, width, height).unwrap(), width, height), "{c}");
     }
 }
+
+#[test]
+fn eingebettete_schriften_sind_druckbar() {
+    use wortuhr::fonts::{load, SCHRIFTEN};
+    for (file, name) in SCHRIFTEN {
+        for (c, _, raster) in load(file, name).unwrap().glyphs {
+            assert!(raster.loose().is_empty(), "{name} {c}: lose Fläche");
+            assert!(raster.hairlines() <= 0.12, "{name} {c}: Haarlinien {:.2}", raster.hairlines());
+        }
+    }
+}

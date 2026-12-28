@@ -23,6 +23,8 @@
   .info { text-align: center; margin: 8px 0; font-variant-numeric: tabular-nums; }
   svg polyline { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
   svg text { stroke: none; fill: #3c3c3a; text-anchor: middle; transition: fill .25s; }
+  svg path { fill: #3c3c3a; stroke: #3c3c3a; transition: fill .25s, stroke .25s; }
+  .c.on path { fill: var(--licht, #ffd9a0); stroke: var(--licht, #ffd9a0); }
   .c.on text { fill: var(--licht, #ffd9a0); }
   input[type=range] { width: 100%; padding: 0; border: 0; background: none; }
   /* reine Uhr-Ansicht (Bildschirmhintergrund) */
@@ -115,6 +117,8 @@
 </main>
 <script>
 const SCHRIFT = __SCHRIFT__;
+// freie Schriften als Ausschnitte: Pfad d, Verbreiterung v, Stege s (mm in der Zelle)
+const FONTS = __FONTS__;
 // je Auswahl (Gruppen-Bits + 256 * Stundenzählung) das Raster, Zeilen mit "/" getrennt
 const RASTER = __RASTER__;
 
@@ -229,9 +233,19 @@ function zeichne(raster) {
   const platte = Math.max(breite, hoehe) + 12;
   const links = (platte - breite) / 2, oben = (platte - hoehe) / 2;
   let svg = `<rect width="${platte}" height="${platte}" rx="3" fill="#141414"/>`;
+  const font = schrift.startsWith('f:') ? FONTS[+schrift.slice(2)] : null;
+  if (font) svg += '<defs>' + Object.entries(font.zeichen).filter(([, g]) => g.s.length).map(([z, g]) =>
+    `<mask id="m${z.charCodeAt(0)}" maskUnits="userSpaceOnUse" x="0" y="0" width="${zb}" height="${zh}"><rect width="${zb}" height="${zh}" fill="#fff"/>` +
+    g.s.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`).join('') + '</mask>').join('') + '</defs>';
   zeilen.forEach((zeile, r) => [...zeile].forEach((z, c) => {
     const zeichen = z === SCHRIFT.leer ? SCHRIFT.fuell[(r * 7 + c * 5) % SCHRIFT.fuell.length] : z;
     const x = links + c * zb + (zb - bb) / 2, y = oben + r * zh + (zh - bh) / 2;
+    if (font) {
+      const g = font.zeichen[zeichen];
+      svg += `<g class="c" transform="translate(${(links + c * zb).toFixed(2)} ${(oben + r * zh).toFixed(2)})">` +
+        `<g${g.s.length ? ` mask="url(#m${zeichen.charCodeAt(0)})"` : ''}><path d="${g.d}" stroke-width="${2 * g.v}"/></g></g>`;
+      return;
+    }
     svg += `<g class="c" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">` +
       (schrift && schrift !== 'serifen'
         ? `<text x="${(bb / 2).toFixed(2)}" y="${bh.toFixed(2)}" font-size="${(bh / 0.71).toFixed(2)}" font-family="${schrift}">${zeichen}</text>`
@@ -322,6 +336,7 @@ $('gruppen').replaceChildren(...GRUPPEN.map(([name, text]) => {
   l.append(c, ' ' + text);
   return l;
 }));
+$('schrift').options[1].after(...FONTS.map((f, i) => new Option(f.name + ' (druckbar)', 'f:' + i)));
 $('tag').value = new Date().getDay();
 $('gruesse').replaceChildren(...GRUESSE.map(wort => {
   const b = document.createElement('button');
@@ -377,7 +392,10 @@ if (!document.body.classList.contains('uhr')) {
       t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
       return Math.floor((t ^ (t >>> 14)) >>> 0) % n;
     };
-    for (const id of ['anfang', 'schrift', 'licht']) $(id).selectedIndex = wuerfel($(id).options.length);
+    for (const id of ['anfang', 'licht']) $(id).selectedIndex = wuerfel($(id).options.length);
+    // nur Schriften, die sich auch drucken lassen
+    const druckbar = [...$('schrift').options].filter(o => !o.text.includes('nur Optik'));
+    $('schrift').value = druckbar[wuerfel(druckbar.length)].value;
     document.documentElement.style.setProperty('--licht', $('licht').value);
     $('tag').value = d.getDay();
     minute = d.getHours() * 60 + d.getMinutes();

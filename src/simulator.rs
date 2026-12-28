@@ -2,6 +2,7 @@
 //! Wortschatz-Auswahl (Stundenzählung x 8 Gruppen) und der Schablonenschrift.
 
 use crate::construct::construct_extras;
+use crate::fonts::{self, SCHRIFTEN};
 use crate::layout::{Layout, GAP};
 use crate::render::{letter_size, outline, outline_serif, Points, CELL, FILL};
 use crate::vocab::{phrases, Options, Stunden};
@@ -72,6 +73,33 @@ fn glyphs() -> Result<String, String> {
     ))
 }
 
+/// Die eingebetteten Schriften als JSON-Liste.
+fn embedded() -> Result<String, String> {
+    let mut out = Vec::new();
+    for (file, name) in SCHRIFTEN {
+        let font = fonts::load(file, name)?;
+        let glyphs: Vec<String> = font
+            .glyphs
+            .iter()
+            .map(|(c, g, _)| {
+                let bridges: Vec<String> = g
+                    .bridges
+                    .iter()
+                    .map(|(x, y, w, h)| format!("[{x:.2},{y:.2},{w:.2},{h:.2}]"))
+                    .collect();
+                format!(
+                    "\"{c}\":{{\"d\":\"{}\",\"v\":{:.2},\"s\":[{}]}}",
+                    g.path,
+                    g.offset,
+                    bridges.join(",")
+                )
+            })
+            .collect();
+        out.push(format!("{{\"name\":\"{}\",\"zeichen\":{{{}}}}}", font.name, glyphs.join(",")));
+    }
+    Ok(format!("[\n{}\n]", out.join(",\n")))
+}
+
 pub fn page() -> Result<String, String> {
     let total = 3 << GROUPS.len();
     let next = AtomicUsize::new(0);
@@ -97,5 +125,6 @@ pub fn page() -> Result<String, String> {
         .collect::<Result<_, _>>()?;
     Ok(include_str!("simulator.html")
         .replace("__SCHRIFT__", &glyphs()?)
+        .replace("__FONTS__", &embedded()?)
         .replace("__RASTER__", &format!("[\n{}\n]", grids.join(",\n"))))
 }
