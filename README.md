@@ -87,10 +87,10 @@ cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.
 
 ![Testdruck](docs/cad/testdruck.png)
 
-Vier Kacheln zu je 3 x 2 Zellen (zusammen 100 x 67 mm, 18 mm tief) für WS2812b mit 60 LEDs/m.
-Jede Kachel besteht aus Frontplatte (1,6 mm, Schablonenschrift) und Lichtgitter; dazwischen kommt
-Transparentpapier. Gitterkacheln greifen mit Feder und Nut ineinander, Frontkacheln überlappen
-unter 45°.
+Vier Kacheln zu je 3 x 2 Zellen (zusammen 100 x 67 mm, 11,6 mm tief) für WS2812b mit 60 LEDs/m.
+Front (1,6 mm, Schablonenschrift) und Lichtgitter (10 mm) sind ein Teil. Transparentpapier wird
+als Schnipsel (ca. 15 x 15 mm) von hinten in die Zellen gelegt. Die Kacheln greifen mit Feder
+und Nut ineinander.
 
 ```bash
 cargo run --release -- cad output/voll.txt -o cad/testdruck.FCMacro
@@ -100,12 +100,11 @@ WORTUHR_STL=cad/stl freecadcmd cad/testdruck.FCMacro   # oder in FreeCAD als Mak
 Ergebnis in `cad/stl/`: ein STL je Teil, `alle_teile.stl` (eine Druckplatte), STEP und FCStd.
 Passungen und Maße stehen oben in `cad/wortuhr_cad.py`; Raster mit `--zelle`, `--kachel`, `--teile`.
 
-Drucken: ohne Stützen, so wie die STL liegen (Front mit der Sichtseite, Gitter mit der
-Papierseite auf dem Bett). Zusammenbau: erst je zwei Gitterkacheln seitlich zusammenschieben,
-dann die beiden Paare.
+Drucken: ohne Stützen, so wie die STL liegen (Sichtseite auf dem Bett). Zusammenbau: erst je
+zwei Kacheln seitlich zusammenschieben, dann die beiden Paare.
 
-Zu prüfen: Sitz von Feder und Nut, Überlappung der Front, Zapfen, Streifen in der Aussparung,
-Gleichmäßigkeit des Lichts hinter dem Papier, Lesbarkeit der Schrift.
+Zu prüfen: Sitz von Feder und Nut, Streifen in der Aussparung, Gleichmäßigkeit des Lichts hinter
+dem Papier, Lesbarkeit der Schrift.
 
 ## Später
 

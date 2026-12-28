@@ -1,4 +1,4 @@
-//! Erzeugt das FreeCAD-Makro für die gekachelte Front und das Lichtgitter.
+//! Erzeugt das FreeCAD-Makro für die gekachelte Front mit Lichtgitter.
 //!
 //! Die Buchstaben kommen aus derselben Schablonenschrift wie `render`; die
 //! Volumenkörper baut `cad/wortuhr_cad.py`, das hinter die Daten gehängt wird.
