@@ -3,8 +3,9 @@ use wortuhr::cad::{self, Teilung};
 use wortuhr::construct::construct;
 use wortuhr::evaluate::evaluate;
 use wortuhr::layout::Layout;
-use wortuhr::render::{simulator, svg, Front};
+use wortuhr::render::{svg, Front};
 use wortuhr::search::{search, Settings};
+use wortuhr::simulator;
 use wortuhr::study;
 use wortuhr::vocab::{phrases, variants, Options, Stunden};
 
@@ -14,7 +15,7 @@ const HELP: &str = "wortuhr <Befehl>
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
   cad DATEI -o MAKRO.FCMacro [--zelle BxH] [--kachel SxZ] [--teile NxM]
-  simulator DATEI -o HTML [--zelle BxH] [--platte 189] [Wortschatz]
+  simulator -o HTML
   corpus [Wortschatz]
   study [--sekunden 30]
 Wortschatz: --stunden 12|24|beide  --ohne GRUPPE,...  --raster 5  --standard
@@ -168,8 +169,7 @@ fn run() -> Result<bool, String> {
             }
         }
         "simulator" => {
-            let front = Front { cell: args.cell.unwrap_or((10.4, 16.0)), plate: args.plate };
-            let page = simulator(&Layout::load(positional(1)?)?, &front, &args.options)?;
+            let page = simulator::page()?;
             match &args.output {
                 Some(path) => std::fs::write(path, page).map_err(|e| format!("{path}: {e}"))?,
                 None => out += &page,

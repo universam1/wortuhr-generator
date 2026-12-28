@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wortuhr-Simulator 17 × 11</title>
-<meta name="claude:search" content="Simulator einer süddeutschen Wortuhr mit 17 mal 11 Buchstaben in Schablonenschrift auf quadratischer schwarzer Front. Man sieht die aktuelle Zeit leuchten, stellt jede Minute ein, lässt den Zeitraffer laufen und wählt die Sprechweise und Lichtfarbe.">
+<title>Wortuhr-Simulator</title>
+<meta name="claude:search" content="Simulator einer süddeutschen Wortuhr in Schablonenschrift auf quadratischer schwarzer Front. Man wählt, welche Sprechweisen die Uhr kann, und sieht das passende Buchstabenraster. Dazu aktuelle oder beliebige Zeit, Zeitraffer, 12 oder 24 Stunden und Lichtfarbe.">
 <style>
   body { margin: 0; background: #e9e7e2; color: #1a1a1a; font: 16px/1.4 -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 16px; }
@@ -17,15 +17,21 @@
   button, select, input { font: inherit; padding: 6px 12px; border: 1px solid #aaa69e; border-radius: 6px; background: #fff; color: inherit; }
   button[aria-pressed="true"] { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
   #formen button { font-size: .9rem; }
+  fieldset { border: 1px solid #bbb7af; border-radius: 8px; margin: 12px 0; padding: 8px 12px; }
+  fieldset label { display: inline-block; margin: 3px 14px 3px 0; }
+  fieldset input { padding: 0; }
+  .info { text-align: center; margin: 8px 0; font-variant-numeric: tabular-nums; }
+  svg polyline { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
   input[type=range] { width: 100%; padding: 0; border: 0; background: none; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Wortuhr-Simulator · 17 × 11 · 177 × 176 mm</h1>
-  __SVG__
+  <h1>Wortuhr-Simulator</h1>
+  <svg id="front" role="img" aria-label="Frontplatte der Wortuhr"></svg>
+  <p class="info" id="info"></p>
   <p class="satz" id="satz" aria-live="polite"></p>
-  <input type="range" id="regler" min="0" max="719" aria-label="Uhrzeit (12 Stunden)">
+  <input type="range" id="regler" min="0" max="1439" aria-label="Uhrzeit">
   <div class="zeile">
     <button id="zurueck">−1 min</button>
     <input type="time" id="zeit" aria-label="Uhrzeit">
@@ -51,35 +57,179 @@
     </label>
   </div>
   <div class="zeile" id="formen"></div>
+  <fieldset>
+    <legend>Wortschatz</legend>
+    <div id="gruppen"></div>
+    <div>
+      <label>Zahlen vor „Uhr“
+        <select id="stunden">
+          <option value="0">12 Stunden</option>
+          <option value="1">24 Stunden</option>
+          <option value="2">beides</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="fest"> Raster nicht neu setzen</label>
+      <button id="alle">alle an</button>
+    </div>
+  </fieldset>
 </main>
 <script>
-// je Minute (0 = 12:00) alle Sprechweisen als [Satz, leuchtende Zellen]
-const ZEITEN = __DATA__;
+const SCHRIFT = __SCHRIFT__;
+// je Auswahl (Gruppen-Bits + 256 * Stundenzählung) das Raster, Zeilen mit "/" getrennt
+const RASTER = __RASTER__;
+
+// ---- Wortschatz: Gegenstück zu src/vocab.rs, im Test Satz für Satz verglichen ----
+const GRUPPEN = [
+  ['digital', 'digital: „elf Uhr fünfzehn“'],
+  ['relativ', 'vor/nach Stunde: „zehn nach elf“'],
+  ['halb', 'vor/nach halb'],
+  ['viertelbezug', 'vor/nach viertel und dreiviertel'],
+  ['viertelnach', '„viertel nach/vor“ Stunde'],
+  ['dreiviertel', '„dreiviertel“'],
+  ['minuten', 'das Wort „Minuten“'],
+  ['punkt', '„punkt“'],
+];
+const STUNDE = ['zwölf', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf'];
+const EINER = ['', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf',
+  'drei+zehn', 'vier+zehn', 'fünf+zehn', 'sech+zehn', 'sieb+zehn', 'acht+zehn', 'neun+zehn'];
+const Q = 'vier+tel';
+
+function zahl(n) {
+  if (n < 20) return EINER[n];
+  const zehner = ['zwanzig', 'drei+ßig', 'vier+zig', 'fünf+zig'][Math.floor(n / 10) - 2];
+  if (n % 10 === 0) return zehner;
+  return (n % 10 === 1 ? 'ein' : EINER[n % 10]) + '+und+' + zehner;
+}
+
+// o: {stunden: 0|1|2, digital: bool, ...}
+function varianten(stunde, minute, o) {
+  const h = STUNDE[stunde % 12], n = STUNDE[(stunde + 1) % 12];
+  const zwoelf = h, voll = stunde === 0 ? 'null' : zahl(stunde);
+  const worte = [...new Set([[zwoelf], [voll], [zwoelf, voll]][o.stunden])];
+  const uhr = worte.map(w => (w === 'eins' ? 'ein' : w) + ' uhr');
+  const aus = [];
+  const rel = (diff, richtung, ziel) => {
+    aus.push(`${zahl(diff)} ${richtung} ${ziel}`);
+    if (o.minuten) aus.push(`${diff === 1 ? 'eine minute' : zahl(diff) + ' minuten'} ${richtung} ${ziel}`);
+  };
+  const um = (anker, ziel) => {
+    const diff = Math.abs(minute - anker);
+    if (diff >= 1 && diff <= 10) rel(diff, minute > anker ? 'nach' : 'vor', ziel);
+  };
+  if (minute === 15) {
+    aus.push(`${Q} ${n}`);
+    if (o.viertelnach) aus.push(`${Q} nach ${h}`);
+  }
+  if (minute === 30) aus.push(`halb ${n}`);
+  if (minute === 45) {
+    if (o.dreiviertel) aus.push(`drei+${Q} ${n}`);
+    if (o.viertelnach || !o.dreiviertel) aus.push(`${Q} vor ${n}`);
+  }
+  if (minute === 0) {
+    if (o.digital || !o.punkt) aus.push(...uhr);
+    if (o.punkt) aus.push(`punkt ${h}`);
+  } else {
+    if (o.halb) um(30, `halb ${n}`);
+    if (o.relativ && minute < 30) rel(minute, 'nach', h);
+    if (o.relativ && minute > 30) rel(60 - minute, 'vor', n);
+    if (o.viertelbezug) {
+      um(15, `${Q} ${n}`);
+      if (o.dreiviertel) um(45, `drei+${Q} ${n}`);
+    }
+    if (o.digital) aus.push(...uhr.map(u => `${u} ${zahl(minute)}`));
+  }
+  return aus.map(s => 'es ist ' + s);
+}
+
+// früheste Lage in Leserichtung wie Layout::find; Ergebnis: Zellennummern
+function finde(zeilen, satz) {
+  const zellen = [];
+  let zeile = 0, spalte = 0;
+  for (const wort of satz.split(' ')) {
+    for (const [i, teil] of wort.split('+').entries()) {
+      const t = teil.replaceAll('ß', 'ẞ').toUpperCase();
+      let ab = spalte + (zellen.length && i === 0 ? 1 : 0), stelle;
+      for (;;) {
+        if (zeile >= zeilen.length) return null;
+        stelle = zeilen[zeile].indexOf(t, ab);
+        if (stelle >= 0) break;
+        zeile++;
+        ab = 0;
+      }
+      for (let k = 0; k < t.length; k++) zellen.push(zeile * zeilen[0].length + stelle + k);
+      spalte = stelle + t.length;
+    }
+  }
+  return zellen;
+}
+
+// ---- Anzeige ----
 const $ = id => document.getElementById(id);
-const zellen = document.querySelectorAll('.c');
-let minute = 0, live = true, raffer = null;
+const ALLE = 255;
+let minute = 0, live = true, raffer = null, zeilen = [], opt = {}, formen = [];
+
+const bits = () => GRUPPEN.reduce((m, [name], i) => m | ($(name).checked ? 1 << i : 0), 0);
+
+function zeichne(raster) {
+  zeilen = raster.split('/');
+  const [zb, zh] = SCHRIFT.zelle, [bb, bh] = SCHRIFT.buchstabe;
+  const breite = zeilen[0].length * zb, hoehe = zeilen.length * zh;
+  const platte = Math.max(189, breite + 12, hoehe + 12);
+  const links = (platte - breite) / 2, oben = (platte - hoehe) / 2;
+  let svg = `<rect width="${platte}" height="${platte}" rx="3" fill="#141414"/>`;
+  zeilen.forEach((zeile, r) => [...zeile].forEach((z, c) => {
+    const zeichen = z === SCHRIFT.leer ? SCHRIFT.fuell[(r * 7 + c * 5) % SCHRIFT.fuell.length] : z;
+    const x = links + c * zb + (zb - bb) / 2, y = oben + r * zh + (zh - bh) / 2;
+    svg += `<g class="c" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">` +
+      SCHRIFT.zeichen[zeichen].map(p => `<polyline points="${p}"/>`).join('') + '</g>';
+  }));
+  $('front').setAttribute('viewBox', `0 0 ${platte} ${platte}`);
+  $('front').innerHTML = svg;
+  return [breite, hoehe];
+}
+
+// Auswahl übernehmen: Raster wählen und neu zeichnen
+function wende() {
+  opt = { stunden: +$('stunden').value };
+  GRUPPEN.forEach(([name]) => { opt[name] = $(name).checked; });
+  const key = $('fest').checked ? ALLE + 256 * 2 : bits() + 256 * opt.stunden;
+  const raster = RASTER[key];
+  if (!raster) {
+    $('info').textContent = 'Mit dieser Auswahl ist nicht jede Minute sagbar. Bitte „digital“ oder „vor/nach Stunde“ einschalten.';
+    return;
+  }
+  const [b, h] = zeichne(raster);
+  const n = zeilen.length * zeilen[0].length;
+  const alles = RASTER[ALLE + 256 * opt.stunden].replaceAll('/', '').length;
+  $('info').textContent = `Raster ${zeilen[0].length} × ${zeilen.length} = ${n} Buchstaben` +
+    ($('fest').checked ? ' (fest)' : n === alles ? '' : ` (${n > alles ? '+' : '−'}${Math.abs(n - alles)} gegenüber allen Sprechweisen)`) +
+    ` · ${Math.round(b)} × ${Math.round(h)} mm bei 10,4 × 16 mm je Zelle`;
+  stelle(minute);
+}
 
 function zeige(form) {
-  const formen = ZEITEN[minute];
-  const [satz, an] = formen[form];
-  const set = new Set(an);
-  zellen.forEach((z, i) => z.classList.toggle('on', set.has(i)));
-  $('satz').textContent = satz;
+  const satz = formen[form];
+  const an = new Set(finde(zeilen, satz) ?? []);
+  document.querySelectorAll('.c').forEach((z, i) => z.classList.toggle('on', an.has(i)));
+  $('satz').textContent = an.size ? satz.replaceAll('+', '') : 'in diesem Raster nicht ablesbar';
   [...$('formen').children].forEach((b, i) => b.setAttribute('aria-pressed', i === form));
 }
 
+// minute zählt über 24 Stunden; bei 12-Stunden-Zählung wiederholt sich der Tag
 function stelle(m) {
-  minute = (m % 720 + 720) % 720;
-  const h = Math.floor(minute / 60) || 12;
+  minute = (m % 1440 + 1440) % 1440;
+  const h = Math.floor(minute / 60);
   $('regler').value = minute;
   $('zeit').value = String(h).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
-  $('formen').replaceChildren(...ZEITEN[minute].map(([satz], i) => {
+  formen = varianten(opt.stunden === 0 ? h % 12 : h, minute % 60, opt);
+  if (!formen.length) return;
+  $('formen').replaceChildren(...formen.map((satz, i) => {
     const b = document.createElement('button');
-    b.textContent = satz.replace('es ist ', '');
+    b.textContent = satz.replace('es ist ', '').replaceAll('+', '');
     b.addEventListener('click', () => zeige(i));
     return b;
   }));
-  zeige($('modus').value === 'zufall' ? Math.floor(Math.random() * ZEITEN[minute].length) : 0);
+  zeige($('modus').value === 'zufall' ? Math.floor(Math.random() * formen.length) : 0);
 }
 
 function halte() {
@@ -90,20 +240,30 @@ function halte() {
   $('raffer').setAttribute('aria-pressed', false);
 }
 
+const uhrzeit = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
 function jetzt() {
   halte();
   live = true;
   $('jetzt').setAttribute('aria-pressed', true);
-  const d = new Date();
-  stelle(d.getHours() * 60 + d.getMinutes());
+  stelle(uhrzeit());
 }
 
-setInterval(() => {
-  const d = new Date();
-  const m = (d.getHours() * 60 + d.getMinutes()) % 720;
-  if (live && m !== minute) stelle(m);
-}, 1000);
+$('gruppen').replaceChildren(...GRUPPEN.map(([name, text]) => {
+  const l = document.createElement('label');
+  const c = document.createElement('input');
+  c.type = 'checkbox';
+  c.id = name;
+  c.checked = true;
+  c.addEventListener('change', wende);
+  l.append(c, ' ' + text);
+  return l;
+}));
+$('stunden').addEventListener('change', wende);
+$('fest').addEventListener('change', wende);
+$('alle').addEventListener('click', () => { GRUPPEN.forEach(([name]) => { $(name).checked = true; }); wende(); });
 
+setInterval(() => { if (live && uhrzeit() !== minute) stelle(uhrzeit()); }, 1000);
 $('jetzt').addEventListener('click', jetzt);
 $('zurueck').addEventListener('click', () => { halte(); stelle(minute - 1); });
 $('vor').addEventListener('click', () => { halte(); stelle(minute + 1); });
@@ -121,6 +281,7 @@ $('raffer').addEventListener('click', () => {
 });
 $('modus').addEventListener('change', () => stelle(minute));
 $('licht').addEventListener('change', e => document.documentElement.style.setProperty('--licht', e.target.value));
+wende();
 jetzt();
 </script>
 </body>

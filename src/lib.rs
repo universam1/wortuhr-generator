@@ -6,5 +6,6 @@ pub mod evaluate;
 pub mod layout;
 pub mod render;
 pub mod search;
+pub mod simulator;
 pub mod study;
 pub mod vocab;

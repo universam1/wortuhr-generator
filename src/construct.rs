@@ -244,6 +244,15 @@ fn pack(segs: &[Segment], need: &HashMap<(Node, Node), usize>, used: &[u32], wid
 
 /// Bestes Raster über alle Breiten und Lagen: wenig Zellen, möglichst quadratisch.
 pub fn construct(phrases: &[String], widths: std::ops::RangeInclusive<usize>) -> Result<Layout, String> {
+    construct_by(phrases, widths, Layout::quality)
+}
+
+/// Wie `construct`, aber mit eigener Bewertung (kleiner ist besser).
+pub fn construct_by(
+    phrases: &[String],
+    widths: std::ops::RangeInclusive<usize>,
+    score: impl Fn(&Layout) -> f64,
+) -> Result<Layout, String> {
     let mut best: Option<Layout> = None;
     for shape in SHAPES {
         let segs = segments(shape);
@@ -268,7 +277,7 @@ pub fn construct(phrases: &[String], widths: std::ops::RangeInclusive<usize>) ->
             jobs.into_iter().map(|j| j.join().expect("Packung")).collect()
         });
         for layout in layouts {
-            if best.as_ref().is_none_or(|b| layout.quality() < b.quality()) {
+            if best.as_ref().is_none_or(|b| score(&layout) < score(b)) {
                 best = Some(layout);
             }
         }
