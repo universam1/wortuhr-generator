@@ -96,8 +96,8 @@ cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.
 
 ![Testdruck](docs/cad/testdruck.png)
 
-Vier Kacheln zu je 3 x 2 Zellen (zusammen 100 x 67 mm, 11,6 mm tief) für WS2812b mit 60 LEDs/m.
-Front (1,6 mm, Schablonenschrift) und Lichtgitter (10 mm) sind ein Teil. Transparentpapier wird
+Vier Kacheln zu je 3 x 2 Zellen (zusammen 100 x 67 mm, 8,6 mm tief) für WS2812b mit 60 LEDs/m.
+Front (1,6 mm, Schablonenschrift) und Lichtgitter (7 mm) sind ein Teil. Transparentpapier wird
 als Schnipsel (ca. 15 x 15 mm) von hinten in die Zellen gelegt. Die Kacheln greifen mit Feder
 und Nut ineinander.
 

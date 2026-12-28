@@ -46,18 +46,19 @@ from FreeCAD import Vector as V
 
 # --- Parameter in mm --------------------------------------------------------
 FRONT_D = 1.6        # Dicke der Front
-GITTER_H = 10.0      # Tiefe des Lichtgitters hinter der Front
+GITTER_H = 7.0       # Tiefe des Lichtgitters hinter der Front
 WAND = 1.2           # Stege im Gitter
 AUSSENWAND = 1.6     # Rand ohne Nachbarkachel
 NUTWAND = 2.4        # Kachelwand mit Nut
 FEDERWAND = 1.2      # Kachelwand mit Feder
 FUGE = 0.1           # Spalt zwischen zwei Kacheln
 FEDER_T = 1.2        # wie weit die Feder vorsteht
-FEDER_FUSS = 4.0     # Höhe der Feder an der Wand
-FEDER_KOPF = 1.6     # Höhe an der Spitze (45°-Flanken, druckt ohne Stützen)
-SPIEL = 0.2          # Luft rundum zwischen Feder und Nut
+FEDER_FUSS = 3.2     # Höhe der Feder an der Wand
+FEDER_KOPF = 0.8     # Höhe an der Spitze (45°-Flanken, druckt ohne Stützen)
+SPIEL_Z = 0.1        # Luft je Seite von vorn nach hinten (bestimmt, wie bündig die Front ist)
+SPIEL_T = 0.25       # Luft zwischen Federspitze und Nutgrund
 STREIFEN_B = 10.6    # Aussparung für den LED-Streifen (IP65-Streifen: 12.6)
-STREIFEN_T = 0.8     # Tiefe: Platine plus etwas Kleber
+STREIFEN_T = 1.4     # Tiefe: Platine, Kleber und Lötpunkte
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -123,7 +124,8 @@ def kachel(i, j):
                             z1 - STREIFEN_T, z1 + 1))
 
     zm = z0 + GITTER_H / 2
-    fuss, kopf, c = FEDER_FUSS / 2, FEDER_KOPF / 2, SPIEL
+    fuss, kopf = FEDER_FUSS / 2, FEDER_KOPF / 2
+    h = fuss + SPIEL_Z  # halbe Höhe der Nut an der Wand
     ecke = 2.0
 
     # Feder rechts (läuft in y) und unten (läuft in x)
@@ -139,21 +141,19 @@ def kachel(i, j):
             V(x1 - x0 - 2 * ecke, 0, 0)))
 
     # Nut links und oben, über die ganze Kante offen
-    # Gegenprofil zur Feder, um SPIEL größer; Nutgrund bei a + tiefe
-    tiefe = FEDER_T + SPIEL + 0.1
+    # Gegenprofil zur Feder, je Seite um SPIEL_Z höher; Nutgrund bei a + tiefe
+    tiefe = FEDER_T + SPIEL_T
     if links:
         a = x0 - FUGE
         teil = teil.cut(prisma(
-            [V(a, y0 - 1, zm - fuss - c - FUGE), V(a, y0 - 1, zm + fuss + c + FUGE),
-             V(a + tiefe, y0 - 1, zm + fuss + c + FUGE - tiefe),
-             V(a + tiefe, y0 - 1, zm - fuss - c - FUGE + tiefe)],
+            [V(a, y0 - 1, zm - h), V(a, y0 - 1, zm + h),
+             V(a + tiefe, y0 - 1, zm + h - tiefe), V(a + tiefe, y0 - 1, zm - h + tiefe)],
             V(0, y1 - y0 + 2, 0)))
     if oben:
         a = y0 - FUGE
         teil = teil.cut(prisma(
-            [V(x0 - 1, a, zm - fuss - c - FUGE), V(x0 - 1, a, zm + fuss + c + FUGE),
-             V(x0 - 1, a + tiefe, zm + fuss + c + FUGE - tiefe),
-             V(x0 - 1, a + tiefe, zm - fuss - c - FUGE + tiefe)],
+            [V(x0 - 1, a, zm - h), V(x0 - 1, a, zm + h),
+             V(x0 - 1, a + tiefe, zm + h - tiefe), V(x0 - 1, a + tiefe, zm - h + tiefe)],
             V(x1 - x0 + 2, 0, 0)))
     return teil.removeSplitter()
 
