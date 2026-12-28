@@ -106,14 +106,14 @@ fn cad_makro_enthaelt_den_ausschnitt() {
 }
 
 #[test]
-fn alle_anfaenge_und_gruesse_passen_unter_19_cm() {
+fn alle_anfaenge_und_gruesse_sind_ablesbar() {
     use wortuhr::construct::construct_extras;
     use wortuhr::vocab::{ANFAENGE, GRUESSE};
     for stunden in [Stunden::Zwoelf, Stunden::Vierundzwanzig, Stunden::Beide] {
         let texts = phrases(&Options { stunden, ..Options::default() }).unwrap();
         let layout = construct_extras(&texts, Layout::quality).unwrap();
-        let (width, height) = wortuhr::render::cell_for(layout.height());
-        assert!(layout.width() as f64 * width < 190.0 && layout.height() as f64 * height < 190.0);
+        // höchstens 2 x 2 Druckplatten zu je 11 x 11 Zellen
+        assert!(layout.width() <= 22 && layout.height() <= 22);
         for text in &texts {
             let rest = text.strip_prefix("es ist ").unwrap();
             for anfang in ANFAENGE {
@@ -123,5 +123,14 @@ fn alle_anfaenge_und_gruesse_passen_unter_19_cm() {
         for gruss in GRUESSE {
             assert!(layout.find(gruss).is_some(), "{gruss}");
         }
+    }
+}
+
+#[test]
+fn serifenschablone_hat_keine_inseln() {
+    use wortuhr::render::{islands, letter_size, outline_serif, CELL};
+    let (width, height) = letter_size(CELL);
+    for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ".chars() {
+        assert!(!islands(&outline_serif(c, width, height).unwrap(), width, height), "{c}");
     }
 }

@@ -39,8 +39,8 @@ cargo test --release
 
 [web/simulator.html](web/simulator.html) im Browser öffnen: aktuelle oder beliebige Zeit,
 Wortschatz, Satzanfang ("es ist", "es isch", "s isch", "jetzt isch", "wir haben jetzt") und die Grüße
-FEIERABEND, MAHLZEIT, SERVUS (PROST, wo es frei passt). Höchstens 18 x 12 Zellen,
-bei 12 Zeilen mit 15,6 mm Zeilenabstand (187 x 187 mm). Neu erzeugen:
+FEIERABEND, MAHLZEIT, SERVUS (PROST, wo es frei passt), dazu verschiedene Schriften (nur die Schablone ist als Ausschnitt
+druckbar). Raster wie die LED-Streifen (60 LEDs/m, 16,7 x 16,7 mm). Neu erzeugen:
 
 ```bash
 cargo run --release -- simulator -o web/simulator.html

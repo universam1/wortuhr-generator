@@ -3,7 +3,7 @@ use wortuhr::cad::{self, Teilung};
 use wortuhr::construct::{construct, construct_extras};
 use wortuhr::evaluate::evaluate;
 use wortuhr::layout::Layout;
-use wortuhr::render::{svg, Front};
+use wortuhr::render::{svg, Front, CELL};
 use wortuhr::search::{search, Settings};
 use wortuhr::simulator;
 use wortuhr::study;
@@ -115,7 +115,7 @@ fn run() -> Result<bool, String> {
         "generate" => {
             let texts = phrases(&args.options)?;
             let layout = if args.extras {
-                construct_extras(&texts, Layout::quality)?
+                construct_extras(&texts, |l| l.width().max(l.height()) as f64 + l.cells() as f64 / 1000.0)?
             } else if args.use_search {
                 let settings = Settings { seconds: args.seconds.unwrap_or(60.0), ..Settings::default() };
                 search(&texts, args.widths, settings)?
@@ -157,7 +157,7 @@ fn run() -> Result<bool, String> {
                 }
                 None => vec![],
             };
-            let front = Front { cell: args.cell.unwrap_or((10.4, 16.0)), plate: args.plate };
+            let front = Front { cell: args.cell.unwrap_or(CELL), plate: args.plate };
             let picture = svg(&layout, &front, &lit)?;
             match &args.output {
                 Some(path) => std::fs::write(path, picture).map_err(|e| format!("{path}: {e}"))?,

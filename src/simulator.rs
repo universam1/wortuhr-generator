@@ -3,13 +3,10 @@
 
 use crate::construct::construct_extras;
 use crate::layout::{Layout, GAP};
-use crate::render::{cell_for, letter_size, outline, FILL};
+use crate::render::{letter_size, outline, outline_serif, Points, CELL, FILL};
 use crate::vocab::{phrases, Options, Stunden};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-
-/// Zellengröße in mm, wie bei Raster A.
-const CELL: (f64, f64) = (10.4, 16.0);
 
 /// Reihenfolge der Bits; muss zu `GRUPPEN` in simulator.html passen.
 const GROUPS: [&str; 8] = [
@@ -18,8 +15,7 @@ const GROUPS: [&str; 8] = [
 
 /// Kantenlänge des Quadrats um das Raster; bei Gleichstand zählen die Zellen.
 fn edge(layout: &Layout) -> f64 {
-    let cell = cell_for(layout.height());
-    let side = (layout.width() as f64 * cell.0).max(layout.height() as f64 * cell.1);
+    let side = (layout.width() as f64 * CELL.0).max(layout.height() as f64 * CELL.1);
     side + layout.cells() as f64 / 1000.0
 }
 
@@ -47,11 +43,13 @@ fn grid(key: usize) -> Result<Option<String>, String> {
     Ok(Some(rows.join("/")))
 }
 
-fn glyphs() -> Result<String, String> {
-    let (width, height) = letter_size(CELL);
+type Outline = fn(char, f64, f64) -> Result<Vec<Points>, String>;
+
+/// Die Zeichen als JSON-Objekt: je Buchstabe seine Streckenzüge.
+fn alphabet(shape: Outline, width: f64, height: f64) -> Result<String, String> {
     let mut out = Vec::new();
     for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ".chars() {
-        let strokes: Vec<String> = outline(c, width, height)?
+        let strokes: Vec<String> = shape(c, width, height)?
             .iter()
             .map(|s| {
                 let p: Vec<String> = s.iter().map(|(x, y)| format!("{x:.2},{y:.2}")).collect();
@@ -60,11 +58,17 @@ fn glyphs() -> Result<String, String> {
             .collect();
         out.push(format!("\"{c}\":[{}]", strokes.join(",")));
     }
+    Ok(format!("{{{}}}", out.join(",")))
+}
+
+fn glyphs() -> Result<String, String> {
+    let (width, height) = letter_size(CELL);
     Ok(format!(
-        "{{\"zelle\":[{},{}],\"buchstabe\":[{width:.2},{height:.2}],\"fuell\":\"{FILL}\",\"leer\":\"{GAP}\",\"zeichen\":{{{}}}}}",
+        "{{\"zelle\":[{},{}],\"buchstabe\":[{width:.2},{height:.2}],\"fuell\":\"{FILL}\",\"leer\":\"{GAP}\",\"zeichen\":{},\"serifen\":{}}}",
         CELL.0,
         CELL.1,
-        out.join(",")
+        alphabet(outline, width, height)?,
+        alphabet(outline_serif, width, height)?
     ))
 }
 

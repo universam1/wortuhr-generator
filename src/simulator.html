@@ -22,6 +22,8 @@
   fieldset input { padding: 0; }
   .info { text-align: center; margin: 8px 0; font-variant-numeric: tabular-nums; }
   svg polyline { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
+  svg text { stroke: none; fill: #3c3c3a; text-anchor: middle; transition: fill .25s; }
+  .c.on text { fill: var(--licht, #ffd9a0); }
   input[type=range] { width: 100%; padding: 0; border: 0; background: none; }
 </style>
 </head>
@@ -53,6 +55,19 @@
         <option>s isch</option>
         <option>jetzt isch</option>
         <option>wir haben jetzt</option>
+      </select>
+    </label>
+    <label>Schrift
+      <select id="schrift">
+        <option value="">Schablone (druckbar)</option>
+        <option value="serifen">Schablone mit Serifen (druckbar)</option>
+        <option value="Helvetica, Arial, sans-serif">Grotesk, nur Optik</option>
+        <option value="Futura, 'Century Gothic', sans-serif">Geometrisch (Futura), nur Optik</option>
+        <option value="ui-rounded, 'Arial Rounded MT Bold', sans-serif">Rund, nur Optik</option>
+        <option value="Georgia, 'Times New Roman', serif">Serife (Georgia), nur Optik</option>
+        <option value="Didot, 'Bodoni 72', serif">Serife fein (Didot), nur Optik</option>
+        <option value="Rockwell, 'American Typewriter', serif">Serife kräftig (Rockwell), nur Optik</option>
+        <option value="'Courier New', Courier, monospace">Schreibmaschine, nur Optik</option>
       </select>
     </label>
     <label>Licht
@@ -197,22 +212,25 @@ function gruesse() {
 }
 const $ = id => document.getElementById(id);
 const ALLE = 255;
+const JE_PLATTE = Math.floor(190 / SCHRIFT.zelle[0]);
 let minute = 0, live = true, raffer = null, zeilen = [], opt = {}, formen = [];
 
 const bits = () => GRUPPEN.reduce((m, [name], i) => m | ($(name).checked ? 1 << i : 0), 0);
 
 function zeichne(raster) {
   zeilen = raster.split('/');
-  const zb = SCHRIFT.zelle[0], zh = Math.min(SCHRIFT.zelle[1], 187.2 / zeilen.length), [bb, bh] = SCHRIFT.buchstabe;
+  const [zb, zh] = SCHRIFT.zelle, [bb, bh] = SCHRIFT.buchstabe, schrift = $('schrift').value;
   const breite = zeilen[0].length * zb, hoehe = zeilen.length * zh;
-  const platte = Math.max(189, breite + 12, hoehe + 12);
+  const platte = Math.max(breite, hoehe) + 12;
   const links = (platte - breite) / 2, oben = (platte - hoehe) / 2;
   let svg = `<rect width="${platte}" height="${platte}" rx="3" fill="#141414"/>`;
   zeilen.forEach((zeile, r) => [...zeile].forEach((z, c) => {
     const zeichen = z === SCHRIFT.leer ? SCHRIFT.fuell[(r * 7 + c * 5) % SCHRIFT.fuell.length] : z;
     const x = links + c * zb + (zb - bb) / 2, y = oben + r * zh + (zh - bh) / 2;
     svg += `<g class="c" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">` +
-      SCHRIFT.zeichen[zeichen].map(p => `<polyline points="${p}"/>`).join('') + '</g>';
+      (schrift && schrift !== 'serifen'
+        ? `<text x="${(bb / 2).toFixed(2)}" y="${bh.toFixed(2)}" font-size="${(bh / 0.71).toFixed(2)}" font-family="${schrift}">${zeichen}</text>`
+        : SCHRIFT[schrift ? 'serifen' : 'zeichen'][zeichen].map(p => `<polyline points="${p}"/>`).join('')) + '</g>';
   }));
   $('front').setAttribute('viewBox', `0 0 ${platte} ${platte}`);
   $('front').innerHTML = svg;
@@ -235,7 +253,7 @@ function wende() {
   const alles = RASTER[ALLE + 256 * opt.stunden].replaceAll('/', '').length;
   $('info').textContent = `Raster ${zeilen[0].length} × ${zeilen.length} = ${n} Buchstaben` +
     ($('fest').checked ? ' (fest)' : n === alles ? '' : ` (${n > alles ? '+' : '−'}${Math.abs(n - alles)} gegenüber allen Sprechweisen)`) +
-    ` · ${Math.round(b)} × ${Math.round(h)} mm bei 10,4 × ${(h / zeilen.length).toFixed(1).replace('.', ',')} mm je Zelle`;
+    ` · ${Math.round(b)} × ${Math.round(h)} mm bei 16,7 mm Raster · ${Math.ceil(zeilen[0].length / JE_PLATTE) * Math.ceil(zeilen.length / JE_PLATTE)} Druckplatte(n) bis 19 cm`;
   stelle(minute);
 }
 
@@ -334,6 +352,7 @@ $('raffer').addEventListener('click', () => {
 });
 $('modus').addEventListener('change', () => stelle(minute));
 ['anfang', 'tag', 'autoFeierabend', 'autoMahlzeit'].forEach(id => $(id).addEventListener('change', () => zeige(gezeigt)));
+$('schrift').addEventListener('change', wende);
 $('licht').addEventListener('change', e => document.documentElement.style.setProperty('--licht', e.target.value));
 wende();
 jetzt();

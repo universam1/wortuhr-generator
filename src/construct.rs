@@ -245,9 +245,9 @@ fn pack(segs: &[Segment], need: &HashMap<(Node, Node), usize>, used: &[u32], wid
     Layout { rows }
 }
 
-/// Höchstmaße mit den Zusatzwörtern: 18 x 12 Zellen bleiben unter 19 x 19 cm.
+/// Höchstmaße in Zellen; quadratische Zellen, die Front soll möglichst quadratisch sein.
 pub const MAX_BREITE: usize = 18;
-const MAX_HOEHE: usize = 12;
+const MAX_HOEHE: usize = 18;
 
 fn with_greetings(layout: &Layout) -> Option<Layout> {
     let mut out = layout.clone();
@@ -265,7 +265,7 @@ pub fn construct_extras(
     })?;
     let mut out = with_greetings(&base).ok_or("Grüße passen nicht ins Raster")?;
     if out.height() > MAX_HOEHE {
-        return Err("Raster wird höher als 19 cm".into());
+        return Err("Raster wird zu hoch".into());
     }
     out.add_word(GRUSS_GRATIS, out.height());
     Ok(out)

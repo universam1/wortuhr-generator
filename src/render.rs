@@ -51,7 +51,7 @@ fn glyph(c: char) -> Option<&'static [Stroke]> {
     })
 }
 
-type Points = Vec<(f64, f64)>;
+pub type Points = Vec<(f64, f64)>;
 
 /// Zug vom Anfang her um `by` mm kürzen.
 fn trim_start(points: &mut Points, mut by: f64) {
@@ -104,13 +104,41 @@ pub fn outline(c: char, width: f64, height: f64) -> Result<Vec<Points>, String> 
     Ok(out)
 }
 
+/// Halbe Länge einer Serife in mm.
+const SERIF: f64 = 1.5;
+
+/// Schablonenschrift mit Serifen: Querstriche an jedem freien Strichende oben
+/// und unten.
+pub fn outline_serif(c: char, width: f64, height: f64) -> Result<Vec<Points>, String> {
+    let mut out = outline(c, width, height)?;
+    let dots = if matches!(c, 'Ä' | 'Ö' | 'Ü') { 2 } else { 0 };
+    let top = if dots > 0 { STROKE + BRIDGE } else { 0.0 };
+    let mut serifs = Vec::new();
+    for stroke in &out[..out.len() - dots] {
+        let n = stroke.len();
+        for (end, next) in [(stroke[0], stroke[1]), (stroke[n - 1], stroke[n - 2])] {
+            let outer = (end.1 - top).abs() < 0.01 || (end.1 - height).abs() < 0.01;
+            // nur an steilen Strichen, Querbalken brauchen keine
+            if outer && (next.1 - end.1).abs() > (next.0 - end.0).abs() {
+                serifs.push(vec![(end.0 - SERIF, end.1), (end.0 + SERIF, end.1)]);
+            }
+        }
+    }
+    out.extend(serifs);
+    Ok(out)
+}
+
 /// Fällt etwas heraus? Rastert den Buchstaben (0,1 mm) und flutet das Material
 /// von außen; jede nicht erreichte Materialstelle wäre eine lose Insel.
 pub fn has_island(c: char, width: f64, height: f64) -> Result<bool, String> {
+    Ok(islands(&outline(c, width, height)?, width, height))
+}
+
+/// Wie `has_island` für beliebige Aussparungen.
+pub fn islands(strokes: &[Points], width: f64, height: f64) -> bool {
     const RES: f64 = 0.1;
     let pad = 2.0 * STROKE;
     let (nx, ny) = (((width + 2.0 * pad) / RES) as usize, ((height + 2.0 * pad) / RES) as usize);
-    let strokes = outline(c, width, height)?;
     let cut = |px: f64, py: f64| {
         strokes.iter().any(|s| {
             let on_segment = s.windows(2).any(|w| {
@@ -144,7 +172,7 @@ pub fn has_island(c: char, width: f64, height: f64) -> Result<bool, String> {
             }
         }
     }
-    Ok(free.contains(&true))
+    free.contains(&true)
 }
 
 pub struct Front {
@@ -154,10 +182,8 @@ pub struct Front {
     pub plate: f64,
 }
 
-/// Zellengröße von Raster A; mehr als 11 Zeilen rücken auf 187 mm zusammen.
-pub fn cell_for(rows: usize) -> (f64, f64) {
-    (10.4, (187.2 / rows as f64).min(16.0))
-}
+/// Quadratische Zelle im Raster der LEDs (60 je Meter, rund 16,5 mm).
+pub const CELL: (f64, f64) = (crate::cad::LED_PITCH, crate::cad::LED_PITCH);
 
 /// Buchstabengröße (Breite, Höhe): passt in die Zelle und bleibt schmaler als hoch.
 pub fn letter_size((cw, ch): (f64, f64)) -> (f64, f64) {
