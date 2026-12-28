@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wortuhr-Simulator 17 × 11</title>
+<meta name="claude:search" content="Simulator einer süddeutschen Wortuhr mit 17 mal 11 Buchstaben in Schablonenschrift auf quadratischer schwarzer Front. Man sieht die aktuelle Zeit leuchten, stellt jede Minute ein, lässt den Zeitraffer laufen und wählt die Sprechweise und Lichtfarbe.">
+<style>
+  body { margin: 0; background: #e9e7e2; color: #1a1a1a; font: 16px/1.4 -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.2rem; margin: 0 0 12px; }
+  svg { display: block; width: 100%; height: auto; max-height: 72vh; }
+  .c { stroke: #3c3c3a; transition: stroke .25s; }
+  .c.on { stroke: var(--licht, #ffd9a0); filter: drop-shadow(0 0 1.4px var(--licht, #ffd9a0)); }
+  .satz { font-size: 1.25rem; text-align: center; margin: 12px 0; min-height: 1.4em; }
+  .zeile { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin: 8px 0; }
+  button, select, input { font: inherit; padding: 6px 12px; border: 1px solid #aaa69e; border-radius: 6px; background: #fff; color: inherit; }
+  button[aria-pressed="true"] { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  #formen button { font-size: .9rem; }
+  input[type=range] { width: 100%; padding: 0; border: 0; background: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wortuhr-Simulator · 17 × 11 · 177 × 176 mm</h1>
+  __SVG__
+  <p class="satz" id="satz" aria-live="polite"></p>
+  <input type="range" id="regler" min="0" max="719" aria-label="Uhrzeit (12 Stunden)">
+  <div class="zeile">
+    <button id="zurueck">−1 min</button>
+    <input type="time" id="zeit" aria-label="Uhrzeit">
+    <button id="vor">+1 min</button>
+    <button id="jetzt">Jetzt</button>
+    <button id="raffer">Zeitraffer</button>
+  </div>
+  <div class="zeile">
+    <label>Sprechweise
+      <select id="modus">
+        <option value="standard">süddeutsch (Standard)</option>
+        <option value="zufall">zufällig</option>
+      </select>
+    </label>
+    <label>Licht
+      <select id="licht">
+        <option value="#ffd9a0">warmweiß</option>
+        <option value="#ffffff">weiß</option>
+        <option value="#ffab40">bernstein</option>
+        <option value="#7dffa0">grün</option>
+        <option value="#80c8ff">blau</option>
+      </select>
+    </label>
+  </div>
+  <div class="zeile" id="formen"></div>
+</main>
+<script>
+// je Minute (0 = 12:00) alle Sprechweisen als [Satz, leuchtende Zellen]
+const ZEITEN = __DATA__;
+const $ = id => document.getElementById(id);
+const zellen = document.querySelectorAll('.c');
+let minute = 0, live = true, raffer = null;
+
+function zeige(form) {
+  const formen = ZEITEN[minute];
+  const [satz, an] = formen[form];
+  const set = new Set(an);
+  zellen.forEach((z, i) => z.classList.toggle('on', set.has(i)));
+  $('satz').textContent = satz;
+  [...$('formen').children].forEach((b, i) => b.setAttribute('aria-pressed', i === form));
+}
+
+function stelle(m) {
+  minute = (m % 720 + 720) % 720;
+  const h = Math.floor(minute / 60) || 12;
+  $('regler').value = minute;
+  $('zeit').value = String(h).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+  $('formen').replaceChildren(...ZEITEN[minute].map(([satz], i) => {
+    const b = document.createElement('button');
+    b.textContent = satz.replace('es ist ', '');
+    b.addEventListener('click', () => zeige(i));
+    return b;
+  }));
+  zeige($('modus').value === 'zufall' ? Math.floor(Math.random() * ZEITEN[minute].length) : 0);
+}
+
+function halte() {
+  live = false;
+  clearInterval(raffer);
+  raffer = null;
+  $('jetzt').setAttribute('aria-pressed', false);
+  $('raffer').setAttribute('aria-pressed', false);
+}
+
+function jetzt() {
+  halte();
+  live = true;
+  $('jetzt').setAttribute('aria-pressed', true);
+  const d = new Date();
+  stelle(d.getHours() * 60 + d.getMinutes());
+}
+
+setInterval(() => {
+  const d = new Date();
+  const m = (d.getHours() * 60 + d.getMinutes()) % 720;
+  if (live && m !== minute) stelle(m);
+}, 1000);
+
+$('jetzt').addEventListener('click', jetzt);
+$('zurueck').addEventListener('click', () => { halte(); stelle(minute - 1); });
+$('vor').addEventListener('click', () => { halte(); stelle(minute + 1); });
+$('regler').addEventListener('input', e => { halte(); stelle(+e.target.value); });
+$('zeit').addEventListener('change', e => {
+  const [h, m] = e.target.value.split(':').map(Number);
+  if (Number.isFinite(m)) { halte(); stelle(h * 60 + m); }
+});
+$('raffer').addEventListener('click', () => {
+  const lief = raffer !== null;
+  halte();
+  if (lief) return;
+  $('raffer').setAttribute('aria-pressed', true);
+  raffer = setInterval(() => stelle(minute + 1), 700);
+});
+$('modus').addEventListener('change', () => stelle(minute));
+$('licht').addEventListener('change', e => document.documentElement.style.setProperty('--licht', e.target.value));
+jetzt();
+</script>
+</body>
+</html>

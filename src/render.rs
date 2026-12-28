@@ -1,6 +1,7 @@
 //! Simulation der Frontplatte mit eigener Schablonenschrift als SVG (Maße in mm).
 
 use crate::layout::{Layout, GAP};
+use crate::vocab::{variants, Options};
 
 /// Strichbreite und Stegbreite in mm (druckbar mit 0,4-mm-Düse).
 pub const STROKE: f64 = 1.4;
@@ -192,15 +193,46 @@ pub fn svg(layout: &Layout, front: &Front, lit: &[(usize, usize, usize)]) -> Res
             }
             let on = lit.iter().any(|&(r, c0, n)| r == row && (c0..c0 + n).contains(&col));
             let color = if on { "#ffd9a0" } else { "#4a4a48" };
+            out += &format!("<g class=\"c\" stroke=\"{color}\">\n");
             let x = left + col as f64 * cw + (cw - width) / 2.0;
             let y = top + row as f64 * ch + (ch - height) / 2.0;
             for stroke in outline(c, width, height)? {
                 let points: Vec<String> =
                     stroke.iter().map(|(px, py)| format!("{:.2},{:.2}", x + px, y + py)).collect();
-                out += &format!("<polyline stroke=\"{color}\" points=\"{}\"/>\n", points.join(" "));
+                out += &format!("<polyline points=\"{}\"/>\n", points.join(" "));
             }
+            out += "</g>\n";
         }
     }
     out += "</g>\n</svg>\n";
     Ok(out)
+}
+
+/// Web-Simulator: eine HTML-Datei mit der Front und allen Sätzen jeder Minute
+/// (12 Stunden). Die Zellen sind zeilenweise durchnummeriert.
+pub fn simulator(layout: &Layout, front: &Front, opt: &Options) -> Result<String, String> {
+    let picture = svg(layout, front, &[])?
+        // die Farbe kommt im Simulator aus dem Stylesheet
+        .replace(" stroke=\"#4a4a48\"", "");
+    let mut times = Vec::new();
+    for hour in 0..12 {
+        for minute in 0..60 {
+            let mut forms = Vec::new();
+            for phrase in variants(hour, minute, opt) {
+                let hits = layout.find(&phrase).ok_or(format!("nicht ablesbar: {phrase}"))?;
+                let cells: Vec<String> = hits
+                    .iter()
+                    .flat_map(|&(r, c, n)| (c..c + n).map(move |x| (r * layout.width() + x).to_string()))
+                    .collect();
+                forms.push(format!("[\"{}\",[{}]]", phrase.replace('+', ""), cells.join(",")));
+            }
+            if forms.is_empty() {
+                return Err(format!("{hour:02}:{minute:02} ist nicht sagbar"));
+            }
+            times.push(format!("[{}]", forms.join(",")));
+        }
+    }
+    Ok(include_str!("simulator.html")
+        .replace("__SVG__", &picture)
+        .replace("__DATA__", &format!("[\n{}\n]", times.join(",\n"))))
 }

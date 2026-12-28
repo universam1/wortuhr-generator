@@ -35,6 +35,15 @@ cargo run --release -- study > docs/varianten.md            # einige Minuten
 cargo test --release
 ```
 
+## Web-Simulator
+
+[web/simulator.html](web/simulator.html) im Browser öffnen: Raster A (17 x 11), aktuelle oder
+beliebige Zeit, alle Sprechweisen. Neu erzeugen:
+
+```bash
+cargo run --release -- simulator output/a-17x11.txt -o web/simulator.html
+```
+
 ## Konstruktion (`src/construct.rs`)
 
 Die Sätze folgen einer festen Grammatik. "fünf nach fünf" braucht jedes Zahlwort zweimal,
