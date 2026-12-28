@@ -1,5 +1,6 @@
 //! Generator für das Buchstabenraster einer süddeutschen Wortuhr.
 
+pub mod cad;
 pub mod construct;
 pub mod evaluate;
 pub mod layout;

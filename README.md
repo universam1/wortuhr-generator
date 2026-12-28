@@ -83,6 +83,30 @@ cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.
 
 ![Vergleich](docs/front/vergleich.png)
 
+## Testdruck (FreeCAD, FDM)
+
+![Testdruck](docs/cad/testdruck.png)
+
+Vier Kacheln zu je 3 x 2 Zellen (zusammen 100 x 67 mm, 18 mm tief) für WS2812b mit 60 LEDs/m.
+Jede Kachel besteht aus Frontplatte (1,6 mm, Schablonenschrift) und Lichtgitter; dazwischen kommt
+Transparentpapier. Gitterkacheln greifen mit Feder und Nut ineinander, Frontkacheln überlappen
+unter 45°.
+
+```bash
+cargo run --release -- cad output/voll.txt -o cad/testdruck.FCMacro
+WORTUHR_STL=cad/stl freecadcmd cad/testdruck.FCMacro   # oder in FreeCAD als Makro ausführen
+```
+
+Ergebnis in `cad/stl/`: ein STL je Teil, `alle_teile.stl` (eine Druckplatte), STEP und FCStd.
+Passungen und Maße stehen oben in `cad/wortuhr_cad.py`; Raster mit `--zelle`, `--kachel`, `--teile`.
+
+Drucken: ohne Stützen, so wie die STL liegen (Front mit der Sichtseite, Gitter mit der
+Papierseite auf dem Bett). Zusammenbau: erst je zwei Gitterkacheln seitlich zusammenschieben,
+dann die beiden Paare.
+
+Zu prüfen: Sitz von Feder und Nut, Überlappung der Front, Zapfen, Streifen in der Aussparung,
+Gleichmäßigkeit des Lichts hinter dem Papier, Lesbarkeit der Schrift.
+
 ## Später
 
-CAD (Frontplatte als Volumenmodell, Lichtgitter mit Aussparungen für die LED-Streifen).
+Rahmen, Rückwand mit Verdrahtung und Elektronik, CAM für CNC.

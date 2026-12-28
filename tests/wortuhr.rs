@@ -94,3 +94,13 @@ fn schablonenschrift_hat_keine_inseln() {
         }
     }
 }
+
+#[test]
+fn cad_makro_enthaelt_den_ausschnitt() {
+    use wortuhr::cad::{script, Teilung, LED_PITCH};
+    let layout = Layout::parse(include_str!("../output/voll.txt")).unwrap();
+    let makro = script(&layout, (LED_PITCH, LED_PITCH), Teilung::default()).unwrap();
+    assert_eq!(makro.lines().filter(|l| l.starts_with("    (") && l.contains(", \"")).count(), 24);
+    let zu_gross = Teilung { cells: (9, 9), tiles: (2, 2) };
+    assert!(script(&layout, (LED_PITCH, LED_PITCH), zu_gross).is_err());
+}

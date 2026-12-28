@@ -154,8 +154,14 @@ pub struct Front {
     pub plate: f64,
 }
 
+/// Buchstabengröße (Breite, Höhe): passt in die Zelle und bleibt schmaler als hoch.
+pub fn letter_size((cw, ch): (f64, f64)) -> (f64, f64) {
+    let height = (0.68 * ch).min(1.6 * 0.68 * cw);
+    ((0.62 * cw).min(0.72 * height), height)
+}
+
 /// Leere Zellen mit unauffälligen Füllbuchstaben belegen.
-fn filled(layout: &Layout, row: usize, col: usize) -> char {
+pub(crate) fn filled(layout: &Layout, row: usize, col: usize) -> char {
     const FILL: &[u8] = b"KMBLTARHPXOG";
     match layout.rows[row][col] {
         GAP => FILL[(row * 7 + col * 5) % FILL.len()] as char,
@@ -170,9 +176,7 @@ pub fn svg(layout: &Layout, front: &Front, lit: &[(usize, usize, usize)]) -> Res
     if grid_w > front.plate || grid_h > front.plate {
         return Err(format!("Raster {grid_w:.0} x {grid_h:.0} mm passt nicht auf {} mm", front.plate));
     }
-    // Buchstabengröße: passt in die Zelle und bleibt schmaler als hoch
-    let height = (0.68 * ch).min(1.6 * 0.68 * cw);
-    let width = (0.62 * cw).min(0.72 * height);
+    let (width, height) = letter_size(front.cell);
     let (left, top) = ((front.plate - grid_w) / 2.0, (front.plate - grid_h) / 2.0);
     let p = front.plate;
     let mut out = format!(

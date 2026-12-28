@@ -1,4 +1,5 @@
 use std::process::ExitCode;
+use wortuhr::cad::{self, Teilung};
 use wortuhr::construct::construct;
 use wortuhr::evaluate::evaluate;
 use wortuhr::layout::Layout;
@@ -12,6 +13,7 @@ const HELP: &str = "wortuhr <Befehl>
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
+  cad DATEI -o MAKRO.FCMacro [--zelle BxH] [--kachel SxZ] [--teile NxM]
   corpus [Wortschatz]
   study [--sekunden 30]
 Wortschatz: --stunden 12|24|beide  --ohne GRUPPE,...  --raster 5  --standard
@@ -25,7 +27,8 @@ struct Args {
     seconds: Option<f64>,
     use_search: bool,
     all: bool,
-    cell: (f64, f64),
+    cell: Option<(f64, f64)>,
+    tiles: Teilung,
     plate: f64,
     time: Option<String>,
 }
@@ -39,7 +42,8 @@ fn parse() -> Result<Args, String> {
         seconds: None,
         use_search: false,
         all: false,
-        cell: (10.4, 16.0),
+        cell: None,
+        tiles: Teilung::default(),
         plate: 189.0,
         time: None,
     };
@@ -53,11 +57,9 @@ fn parse() -> Result<Args, String> {
             "--alle" => args.all = true,
             "--platte" => args.plate = value()?.parse().map_err(|_| bad())?,
             "--zeit" => args.time = Some(value()?),
-            "--zelle" => {
-                let v = value()?;
-                let (w, h) = v.split_once('x').ok_or_else(bad)?;
-                args.cell = (w.parse().map_err(|_| bad())?, h.parse().map_err(|_| bad())?);
-            }
+            "--zelle" => args.cell = Some(pair(&value()?).ok_or_else(bad)?),
+            "--kachel" => args.tiles.cells = pair(&value()?).ok_or_else(bad)?,
+            "--teile" => args.tiles.tiles = pair(&value()?).ok_or_else(bad)?,
             "--standard" => args.options.nur_standard = true,
             "--sekunden" => args.seconds = Some(value()?.parse().map_err(|_| bad())?),
             "--raster" => args.options.raster = value()?.parse().map_err(|_| bad())?,
@@ -84,6 +86,12 @@ fn parse() -> Result<Args, String> {
         }
     }
     Ok(args)
+}
+
+/// "3x2" -> (3, 2)
+fn pair<T: std::str::FromStr>(text: &str) -> Option<(T, T)> {
+    let (a, b) = text.split_once('x')?;
+    Some((a.parse().ok()?, b.parse().ok()?))
 }
 
 fn clock(time: &str) -> Result<(u32, u32), String> {
@@ -142,11 +150,20 @@ fn run() -> Result<bool, String> {
                 }
                 None => vec![],
             };
-            let front = Front { cell: args.cell, plate: args.plate };
+            let front = Front { cell: args.cell.unwrap_or((10.4, 16.0)), plate: args.plate };
             let picture = svg(&layout, &front, &lit)?;
             match &args.output {
                 Some(path) => std::fs::write(path, picture).map_err(|e| format!("{path}: {e}"))?,
                 None => out += &picture,
+            }
+        }
+        "cad" => {
+            let layout = Layout::load(positional(1)?)?;
+            let cell = args.cell.unwrap_or((cad::LED_PITCH, cad::LED_PITCH));
+            let script = cad::script(&layout, cell, args.tiles)?;
+            match &args.output {
+                Some(path) => std::fs::write(path, script).map_err(|e| format!("{path}: {e}"))?,
+                None => out += &script,
             }
         }
         "corpus" => out += &(phrases(&args.options)?.join("\n") + "\n"),
