@@ -104,3 +104,44 @@ fn cad_makro_enthaelt_den_ausschnitt() {
     let zu_gross = Teilung { cells: (9, 9), tiles: (2, 2) };
     assert!(script(&layout, (LED_PITCH, LED_PITCH), zu_gross).is_err());
 }
+
+#[test]
+fn alle_anfaenge_und_gruesse_sind_ablesbar() {
+    use wortuhr::construct::construct_extras;
+    use wortuhr::vocab::{ANFAENGE, GRUESSE};
+    for stunden in [Stunden::Zwoelf, Stunden::Vierundzwanzig, Stunden::Beide] {
+        let texts = phrases(&Options { stunden, ..Options::default() }).unwrap();
+        let layout = construct_extras(&texts, Layout::quality).unwrap();
+        // höchstens 2 x 2 Druckplatten zu je 11 x 11 Zellen
+        assert!(layout.width() <= 22 && layout.height() <= 22);
+        for text in &texts {
+            let rest = text.strip_prefix("es ist ").unwrap();
+            for anfang in ANFAENGE {
+                assert!(layout.find(&format!("{anfang} {rest}")).is_some(), "{anfang} {rest}");
+            }
+        }
+        for gruss in GRUESSE {
+            assert!(layout.find(gruss).is_some(), "{gruss}");
+        }
+    }
+}
+
+#[test]
+fn serifenschablone_hat_keine_inseln() {
+    use wortuhr::render::{islands, letter_size, outline_serif, CELL};
+    let (width, height) = letter_size(CELL);
+    for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ".chars() {
+        assert!(!islands(&outline_serif(c, width, height).unwrap(), width, height), "{c}");
+    }
+}
+
+#[test]
+fn eingebettete_schriften_sind_druckbar() {
+    use wortuhr::fonts::{load, SCHRIFTEN};
+    for (file, name) in SCHRIFTEN {
+        for (c, _, raster) in load(file, name).unwrap().glyphs {
+            assert!(raster.loose().is_empty(), "{name} {c}: lose Fläche");
+            assert!(raster.hairlines() <= 0.12, "{name} {c}: Haarlinien {:.2}", raster.hairlines());
+        }
+    }
+}

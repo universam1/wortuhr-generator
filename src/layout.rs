@@ -88,6 +88,39 @@ impl Layout {
         Some(hits)
     }
 
+    /// Legt ein einzeln leuchtendes Wort waagrecht ins Raster: dorthin, wo die
+    /// meisten Buchstaben schon stehen und sonst nur freie Zellen sind, sonst in
+    /// eine neue Zeile. `false`, wenn es dafür höher als `max_rows` würde.
+    pub fn add_word(&mut self, word: &str, max_rows: usize) -> bool {
+        let text: Vec<char> = upper(word).chars().collect();
+        let (width, n) = (self.width(), text.len());
+        if n > width {
+            return false;
+        }
+        let mut best: Option<(usize, usize, usize)> = None; // (vorhanden, Zeile, Spalte)
+        for (row, line) in self.rows.iter().enumerate() {
+            for col in 0..=width - n {
+                let cells = &line[col..col + n];
+                if cells.iter().zip(&text).all(|(&c, &t)| c == GAP || c == t) {
+                    let have = cells.iter().filter(|&&c| c != GAP).count();
+                    if best.is_none_or(|(most, ..)| have > most) {
+                        best = Some((have, row, col));
+                    }
+                }
+            }
+        }
+        let (row, col) = match best {
+            Some((_, row, col)) => (row, col),
+            None if self.height() < max_rows => {
+                self.rows.push(vec![GAP; width]);
+                (self.height() - 1, 0)
+            }
+            None => return false,
+        };
+        self.rows[row][col..col + n].copy_from_slice(&text);
+        true
+    }
+
     /// Raster mit nur den leuchtenden Buchstaben.
     pub fn render(&self, hits: &[Hit]) -> String {
         let lit = |r: usize, c: usize| hits.iter().any(|&(hr, hc, n)| hr == r && (hc..hc + n).contains(&c));

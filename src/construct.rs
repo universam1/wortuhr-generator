@@ -22,6 +22,7 @@
 //! früheste Schreibposition. Die früheste Position ist nie schlechter.
 
 use crate::layout::{tokenize, Layout, GAP};
+use crate::vocab::{with_prefixes, ANFAENGE, GRUESSE, GRUSS_GRATIS};
 use std::collections::{BTreeMap, HashMap};
 
 const ONES: [&str; 9] =
@@ -104,7 +105,9 @@ fn segments(shape: Shape) -> Vec<Segment> {
         word("ZWANZIG", "ZWANZIG", &["UND", "VIER²", "FÜNF²"]),
     ]);
 
-    vec![vec![word("ES", "ES", &[])], vec![word("IST", "IST", &[])], a, middle, b]
+    // Satzanfänge; nur die verlangten landen im Raster
+    let start = |w: &'static str| vec![word(w, w, &[])];
+    vec![start("WIR"), start("ES"), start("HABEN"), start("IST"), start("JETZT"), start("ISCH"), a, middle, b]
 }
 
 /// Je Wort die Bitmenge aller Wörter seines Blocks, die sicher davor stehen.
@@ -240,6 +243,32 @@ fn pack(segs: &[Segment], need: &HashMap<(Node, Node), usize>, used: &[u32], wid
         at = step.previous;
     }
     Layout { rows }
+}
+
+/// Höchstmaße in Zellen; quadratische Zellen, die Front soll möglichst quadratisch sein.
+pub const MAX_BREITE: usize = 18;
+const MAX_HOEHE: usize = 18;
+
+fn with_greetings(layout: &Layout) -> Option<Layout> {
+    let mut out = layout.clone();
+    GRUESSE.iter().all(|w| out.add_word(w, MAX_HOEHE)).then_some(out)
+}
+
+/// Raster mit allen Satzanfängen und Grüßen.
+pub fn construct_extras(
+    phrases: &[String],
+    score: impl Fn(&Layout) -> f64,
+) -> Result<Layout, String> {
+    let texts = with_prefixes(phrases, &ANFAENGE);
+    let base = construct_by(&texts, 9..=MAX_BREITE, |l| {
+        with_greetings(l).filter(|g| g.height() <= MAX_HOEHE).map_or(f64::MAX, |g| score(&g))
+    })?;
+    let mut out = with_greetings(&base).ok_or("Grüße passen nicht ins Raster")?;
+    if out.height() > MAX_HOEHE {
+        return Err("Raster wird zu hoch".into());
+    }
+    out.add_word(GRUSS_GRATIS, out.height());
+    Ok(out)
 }
 
 /// Bestes Raster über alle Breiten und Lagen: wenig Zellen, möglichst quadratisch.

@@ -37,12 +37,27 @@ cargo test --release
 
 ## Web-Simulator
 
-[web/simulator.html](web/simulator.html) im Browser öffnen: Raster A (17 x 11), aktuelle oder
-beliebige Zeit, alle Sprechweisen. Neu erzeugen:
+[web/simulator.html](web/simulator.html) im Browser öffnen: aktuelle oder beliebige Zeit,
+Wortschatz, Satzanfang ("es ist", "es isch", "s isch", "jetzt isch", "wir haben jetzt") und die Grüße
+FEIERABEND, MAHLZEIT, SERVUS (PROST, wo es frei passt), dazu Schriften: eigene Schablone (mit und ohne Serifen), freie Schriften
+aus `fonts/` (OFL, von github.com/google/fonts) mit automatischen Stegen (mind. 0,8 mm) und
+verbreiterten Haarlinien, sowie Systemschriften nur zur Ansicht. Raster wie die LED-Streifen (60 LEDs/m, 16,7 x 16,7 mm). Neu erzeugen:
 
 ```bash
-cargo run --release -- simulator output/a-17x11.txt -o web/simulator.html
+cargo run --release -- simulator -o web/simulator.html
 ```
+
+Das Raster dazu für 12 h mit allem (`output/a-extras.txt`):
+
+```bash
+cargo run --release -- generate --extras -o output/a-extras.txt
+```
+
+## Als Bildschirmhintergrund (macOS)
+
+`web/uhr/index.html` ist die reine Uhr: jede Minute zufällige Sprechweise, Satzanfang, Schrift und
+Lichtfarbe. In [Plash](https://sindresorhus.com/plash): Menüleistensymbol → "Add Website…" →
+"Local Website" → Ordner `web/uhr` wählen.
 
 ## Konstruktion (`src/construct.rs`)
 

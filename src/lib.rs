@@ -3,6 +3,7 @@
 pub mod cad;
 pub mod construct;
 pub mod evaluate;
+pub mod fonts;
 pub mod layout;
 pub mod render;
 pub mod search;

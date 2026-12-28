@@ -1,16 +1,16 @@
 use std::process::ExitCode;
 use wortuhr::cad::{self, Teilung};
-use wortuhr::construct::construct;
+use wortuhr::construct::{construct, construct_extras};
 use wortuhr::evaluate::evaluate;
 use wortuhr::layout::Layout;
-use wortuhr::render::{svg, Front};
+use wortuhr::render::{svg, Front, CELL};
 use wortuhr::search::{search, Settings};
 use wortuhr::simulator;
 use wortuhr::study;
 use wortuhr::vocab::{phrases, variants, Options, Stunden};
 
 const HELP: &str = "wortuhr <Befehl>
-  generate [-o DATEI] [--suche] [--breiten 9-22] [--sekunden 60] [Wortschatz]
+  generate [-o DATEI] [--suche] [--breiten 9-22] [--sekunden 60] [--extras] [Wortschatz]
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
@@ -28,6 +28,7 @@ struct Args {
     widths: (usize, usize),
     seconds: Option<f64>,
     use_search: bool,
+    extras: bool,
     all: bool,
     cell: Option<(f64, f64)>,
     tiles: Teilung,
@@ -43,6 +44,7 @@ fn parse() -> Result<Args, String> {
         widths: (9, 22),
         seconds: None,
         use_search: false,
+        extras: false,
         all: false,
         cell: None,
         tiles: Teilung::default(),
@@ -56,6 +58,7 @@ fn parse() -> Result<Args, String> {
         match arg.as_str() {
             "-o" => args.output = Some(value()?),
             "--suche" => args.use_search = true,
+            "--extras" => args.extras = true,
             "--alle" => args.all = true,
             "--platte" => args.plate = value()?.parse().map_err(|_| bad())?,
             "--zeit" => args.time = Some(value()?),
@@ -111,7 +114,9 @@ fn run() -> Result<bool, String> {
     match positional(0)? {
         "generate" => {
             let texts = phrases(&args.options)?;
-            let layout = if args.use_search {
+            let layout = if args.extras {
+                construct_extras(&texts, |l| l.width().max(l.height()) as f64 + l.cells() as f64 / 1000.0)?
+            } else if args.use_search {
                 let settings = Settings { seconds: args.seconds.unwrap_or(60.0), ..Settings::default() };
                 search(&texts, args.widths, settings)?
             } else {
@@ -152,7 +157,7 @@ fn run() -> Result<bool, String> {
                 }
                 None => vec![],
             };
-            let front = Front { cell: args.cell.unwrap_or((10.4, 16.0)), plate: args.plate };
+            let front = Front { cell: args.cell.unwrap_or(CELL), plate: args.plate };
             let picture = svg(&layout, &front, &lit)?;
             match &args.output {
                 Some(path) => std::fs::write(path, picture).map_err(|e| format!("{path}: {e}"))?,
@@ -171,7 +176,15 @@ fn run() -> Result<bool, String> {
         "simulator" => {
             let page = simulator::page()?;
             match &args.output {
-                Some(path) => std::fs::write(path, page).map_err(|e| format!("{path}: {e}"))?,
+                Some(path) => {
+                    std::fs::write(path, &page).map_err(|e| format!("{path}: {e}"))?;
+                    // daneben die reine Uhr-Ansicht für den Bildschirmhintergrund
+                    let dir = std::path::Path::new(path).with_file_name("uhr");
+                    let clock = page.replacen("<body>", "<body class=\"uhr\">", 1);
+                    std::fs::create_dir_all(&dir)
+                        .and_then(|()| std::fs::write(dir.join("index.html"), clock))
+                        .map_err(|e| format!("{}: {e}", dir.display()))?;
+                }
                 None => out += &page,
             }
         }
