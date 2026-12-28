@@ -37,11 +37,19 @@ cargo test --release
 
 ## Web-Simulator
 
-[web/simulator.html](web/simulator.html) im Browser öffnen: Raster A (17 x 11), aktuelle oder
-beliebige Zeit, alle Sprechweisen. Neu erzeugen:
+[web/simulator.html](web/simulator.html) im Browser öffnen: aktuelle oder beliebige Zeit,
+Wortschatz, Satzanfang ("es ist", "es isch", "s isch", "jetzt isch") und die Grüße
+FEIERABEND, MAHLZEIT, SERVUS (PROST, wo es frei passt). Höchstens 18 x 12 Zellen,
+bei 12 Zeilen mit 15,6 mm Zeilenabstand (187 x 187 mm). Neu erzeugen:
 
 ```bash
-cargo run --release -- simulator output/a-17x11.txt -o web/simulator.html
+cargo run --release -- simulator -o web/simulator.html
+```
+
+Das Raster dazu für 12 h mit allem (`output/a-extras.txt`):
+
+```bash
+cargo run --release -- generate --extras -o output/a-extras.txt
 ```
 
 ## Konstruktion (`src/construct.rs`)

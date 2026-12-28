@@ -104,3 +104,24 @@ fn cad_makro_enthaelt_den_ausschnitt() {
     let zu_gross = Teilung { cells: (9, 9), tiles: (2, 2) };
     assert!(script(&layout, (LED_PITCH, LED_PITCH), zu_gross).is_err());
 }
+
+#[test]
+fn alle_anfaenge_und_gruesse_passen_unter_19_cm() {
+    use wortuhr::construct::construct_extras;
+    use wortuhr::vocab::{ANFAENGE, GRUESSE};
+    for stunden in [Stunden::Zwoelf, Stunden::Vierundzwanzig, Stunden::Beide] {
+        let texts = phrases(&Options { stunden, ..Options::default() }).unwrap();
+        let layout = construct_extras(&texts, Layout::quality).unwrap();
+        let (width, height) = wortuhr::render::cell_for(layout.height());
+        assert!(layout.width() as f64 * width < 190.0 && layout.height() as f64 * height < 190.0);
+        for text in &texts {
+            let rest = text.strip_prefix("es ist ").unwrap();
+            for anfang in ANFAENGE {
+                assert!(layout.find(&format!("{anfang} {rest}")).is_some(), "{anfang} {rest}");
+            }
+        }
+        for gruss in GRUESSE {
+            assert!(layout.find(gruss).is_some(), "{gruss}");
+        }
+    }
+}

@@ -154,6 +154,11 @@ pub struct Front {
     pub plate: f64,
 }
 
+/// Zellengröße von Raster A; mehr als 11 Zeilen rücken auf 187 mm zusammen.
+pub fn cell_for(rows: usize) -> (f64, f64) {
+    (10.4, (187.2 / rows as f64).min(16.0))
+}
+
 /// Buchstabengröße (Breite, Höhe): passt in die Zelle und bleibt schmaler als hoch.
 pub fn letter_size((cw, ch): (f64, f64)) -> (f64, f64) {
     let height = (0.68 * ch).min(1.6 * 0.68 * cw);

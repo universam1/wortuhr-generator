@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 use wortuhr::cad::{self, Teilung};
-use wortuhr::construct::construct;
+use wortuhr::construct::{construct, construct_extras};
 use wortuhr::evaluate::evaluate;
 use wortuhr::layout::Layout;
 use wortuhr::render::{svg, Front};
@@ -10,7 +10,7 @@ use wortuhr::study;
 use wortuhr::vocab::{phrases, variants, Options, Stunden};
 
 const HELP: &str = "wortuhr <Befehl>
-  generate [-o DATEI] [--suche] [--breiten 9-22] [--sekunden 60] [Wortschatz]
+  generate [-o DATEI] [--suche] [--breiten 9-22] [--sekunden 60] [--extras] [Wortschatz]
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
@@ -28,6 +28,7 @@ struct Args {
     widths: (usize, usize),
     seconds: Option<f64>,
     use_search: bool,
+    extras: bool,
     all: bool,
     cell: Option<(f64, f64)>,
     tiles: Teilung,
@@ -43,6 +44,7 @@ fn parse() -> Result<Args, String> {
         widths: (9, 22),
         seconds: None,
         use_search: false,
+        extras: false,
         all: false,
         cell: None,
         tiles: Teilung::default(),
@@ -56,6 +58,7 @@ fn parse() -> Result<Args, String> {
         match arg.as_str() {
             "-o" => args.output = Some(value()?),
             "--suche" => args.use_search = true,
+            "--extras" => args.extras = true,
             "--alle" => args.all = true,
             "--platte" => args.plate = value()?.parse().map_err(|_| bad())?,
             "--zeit" => args.time = Some(value()?),
@@ -111,7 +114,9 @@ fn run() -> Result<bool, String> {
     match positional(0)? {
         "generate" => {
             let texts = phrases(&args.options)?;
-            let layout = if args.use_search {
+            let layout = if args.extras {
+                construct_extras(&texts, Layout::quality)?
+            } else if args.use_search {
                 let settings = Settings { seconds: args.seconds.unwrap_or(60.0), ..Settings::default() };
                 search(&texts, args.widths, settings)?
             } else {

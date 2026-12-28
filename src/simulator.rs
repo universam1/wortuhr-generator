@@ -1,9 +1,9 @@
 //! Web-Simulator: eine HTML-Datei mit einem vorberechneten Raster je
 //! Wortschatz-Auswahl (Stundenzählung x 8 Gruppen) und der Schablonenschrift.
 
-use crate::construct::construct_by;
+use crate::construct::construct_extras;
 use crate::layout::{Layout, GAP};
-use crate::render::{letter_size, outline, FILL};
+use crate::render::{cell_for, letter_size, outline, FILL};
 use crate::vocab::{phrases, Options, Stunden};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -18,7 +18,8 @@ const GROUPS: [&str; 8] = [
 
 /// Kantenlänge des Quadrats um das Raster; bei Gleichstand zählen die Zellen.
 fn edge(layout: &Layout) -> f64 {
-    let side = (layout.width() as f64 * CELL.0).max(layout.height() as f64 * CELL.1);
+    let cell = cell_for(layout.height());
+    let side = (layout.width() as f64 * cell.0).max(layout.height() as f64 * cell.1);
     side + layout.cells() as f64 / 1000.0
 }
 
@@ -41,7 +42,7 @@ fn grid(key: usize) -> Result<Option<String>, String> {
     let Ok(texts) = phrases(&options(key)) else {
         return Ok(None);
     };
-    let layout = construct_by(&texts, 9..=24, edge)?;
+    let layout = construct_extras(&texts, edge)?;
     let rows: Vec<String> = layout.rows.iter().map(|r| r.iter().collect()).collect();
     Ok(Some(rows.join("/")))
 }

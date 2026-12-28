@@ -203,6 +203,29 @@ pub fn variants(hour: u32, minute: u32, opt: &Options) -> Vec<String> {
     out.into_iter().map(|p| format!("es ist {p}")).collect()
 }
 
+/// Wählbare Satzanfänge; der erste ist der in `variants` verwendete.
+/// "es is+ch" nutzt das IS von IST und braucht nur zwei Buchstaben mehr.
+pub const ANFAENGE: [&str; 4] = ["es ist", "es isch", "s isch", "jetzt isch"];
+
+/// Wörter, die unabhängig von der Zeit leuchten.
+pub const GRUESSE: [&str; 3] = ["feierabend", "mahlzeit", "servus"];
+
+/// Leuchtet nur mit, wenn es ohne zusätzliche Zeile passt.
+pub const GRUSS_GRATIS: &str = "prost";
+
+/// Die Sätze dazu je Anfang und erstem Folgewort ein Beispiel, damit die
+/// Konstruktion Platz für alle Anfänge vorsieht.
+pub fn with_prefixes(phrases: &[String], prefixes: &[&str]) -> Vec<String> {
+    let mut all = phrases.to_vec();
+    let mut seen = std::collections::HashSet::new();
+    for rest in phrases.iter().filter_map(|p| p.strip_prefix("es ist ")) {
+        if seen.insert(rest.split([' ', '+']).next()) {
+            all.extend(prefixes.iter().map(|a| format!("{a} {rest}")));
+        }
+    }
+    all
+}
+
 /// Alle Sätze für diese Optionen; Fehler, wenn eine Zeit nicht sagbar ist.
 pub fn phrases(opt: &Options) -> Result<Vec<String>, String> {
     let mut all = Vec::new();

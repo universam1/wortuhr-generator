@@ -46,6 +46,14 @@
         <option value="zufall">zufällig</option>
       </select>
     </label>
+    <label>Satzanfang
+      <select id="anfang">
+        <option>es ist</option>
+        <option>es isch</option>
+        <option>s isch</option>
+        <option>jetzt isch</option>
+      </select>
+    </label>
     <label>Licht
       <select id="licht">
         <option value="#ffd9a0">warmweiß</option>
@@ -57,6 +65,17 @@
     </label>
   </div>
   <div class="zeile" id="formen"></div>
+  <fieldset>
+    <legend>Grüße</legend>
+    <div class="zeile" id="gruesse"></div>
+    <div class="zeile">
+      <label><input type="checkbox" id="autoFeierabend" checked> Feierabend freitags ab 16 Uhr</label>
+      <label><input type="checkbox" id="autoMahlzeit" checked> Mahlzeit 12–13 Uhr</label>
+      <label>Wochentag
+        <select id="tag"><option value="1">Mo</option><option value="2">Di</option><option value="3">Mi</option><option value="4">Do</option><option value="5">Fr</option><option value="6">Sa</option><option value="0">So</option></select>
+      </label>
+    </div>
+  </fieldset>
   <fieldset>
     <legend>Wortschatz</legend>
     <div id="gruppen"></div>
@@ -164,6 +183,17 @@ function finde(zeilen, satz) {
 }
 
 // ---- Anzeige ----
+const GRUESSE = ['feierabend', 'mahlzeit', 'servus', 'prost'];
+const vonHand = new Set();
+let gezeigt = 0;
+
+// leuchtende Grüße: von Hand oder nach Uhrzeit (minute zählt ab Mitternacht)
+function gruesse() {
+  const an = new Set(vonHand);
+  if ($('autoFeierabend').checked && $('tag').value === '5' && minute >= 16 * 60) an.add('feierabend');
+  if ($('autoMahlzeit').checked && minute >= 12 * 60 && minute < 13 * 60) an.add('mahlzeit');
+  return an;
+}
 const $ = id => document.getElementById(id);
 const ALLE = 255;
 let minute = 0, live = true, raffer = null, zeilen = [], opt = {}, formen = [];
@@ -172,7 +202,7 @@ const bits = () => GRUPPEN.reduce((m, [name], i) => m | ($(name).checked ? 1 << 
 
 function zeichne(raster) {
   zeilen = raster.split('/');
-  const [zb, zh] = SCHRIFT.zelle, [bb, bh] = SCHRIFT.buchstabe;
+  const zb = SCHRIFT.zelle[0], zh = Math.min(SCHRIFT.zelle[1], 187.2 / zeilen.length), [bb, bh] = SCHRIFT.buchstabe;
   const breite = zeilen[0].length * zb, hoehe = zeilen.length * zh;
   const platte = Math.max(189, breite + 12, hoehe + 12);
   const links = (platte - breite) / 2, oben = (platte - hoehe) / 2;
@@ -185,6 +215,7 @@ function zeichne(raster) {
   }));
   $('front').setAttribute('viewBox', `0 0 ${platte} ${platte}`);
   $('front').innerHTML = svg;
+  [...$('gruesse').children].forEach(b => { b.hidden = !finde(zeilen, b.value); });
   return [breite, hoehe];
 }
 
@@ -203,15 +234,23 @@ function wende() {
   const alles = RASTER[ALLE + 256 * opt.stunden].replaceAll('/', '').length;
   $('info').textContent = `Raster ${zeilen[0].length} × ${zeilen.length} = ${n} Buchstaben` +
     ($('fest').checked ? ' (fest)' : n === alles ? '' : ` (${n > alles ? '+' : '−'}${Math.abs(n - alles)} gegenüber allen Sprechweisen)`) +
-    ` · ${Math.round(b)} × ${Math.round(h)} mm bei 10,4 × 16 mm je Zelle`;
+    ` · ${Math.round(b)} × ${Math.round(h)} mm bei 10,4 × ${(h / zeilen.length).toFixed(1).replace('.', ',')} mm je Zelle`;
   stelle(minute);
 }
 
 function zeige(form) {
-  const satz = formen[form];
+  gezeigt = form;
+  const satz = $('anfang').value + formen[form].slice('es ist'.length);
   const an = new Set(finde(zeilen, satz) ?? []);
   document.querySelectorAll('.c').forEach((z, i) => z.classList.toggle('on', an.has(i)));
-  $('satz').textContent = an.size ? satz.replaceAll('+', '') : 'in diesem Raster nicht ablesbar';
+  const text = [an.size ? satz.replaceAll('+', '') : 'in diesem Raster nicht ablesbar'];
+  for (const wort of gruesse()) {
+    const zellen = finde(zeilen, wort) ?? [];
+    const felder = document.querySelectorAll('.c');
+    zellen.forEach(i => felder[i].classList.add('on'));
+    if (zellen.length) text.push(wort.toUpperCase());
+  }
+  $('satz').textContent = text.join(' · ');
   [...$('formen').children].forEach((b, i) => b.setAttribute('aria-pressed', i === form));
 }
 
@@ -259,6 +298,19 @@ $('gruppen').replaceChildren(...GRUPPEN.map(([name, text]) => {
   l.append(c, ' ' + text);
   return l;
 }));
+$('tag').value = new Date().getDay();
+$('gruesse').replaceChildren(...GRUESSE.map(wort => {
+  const b = document.createElement('button');
+  b.value = wort;
+  b.textContent = wort.toUpperCase();
+  b.setAttribute('aria-pressed', false);
+  b.addEventListener('click', () => {
+    vonHand.has(wort) ? vonHand.delete(wort) : vonHand.add(wort);
+    b.setAttribute('aria-pressed', vonHand.has(wort));
+    zeige(gezeigt);
+  });
+  return b;
+}));
 $('stunden').addEventListener('change', wende);
 $('fest').addEventListener('change', wende);
 $('alle').addEventListener('click', () => { GRUPPEN.forEach(([name]) => { $(name).checked = true; }); wende(); });
@@ -280,6 +332,7 @@ $('raffer').addEventListener('click', () => {
   raffer = setInterval(() => stelle(minute + 1), 700);
 });
 $('modus').addEventListener('change', () => stelle(minute));
+['anfang', 'tag', 'autoFeierabend', 'autoMahlzeit'].forEach(id => $(id).addEventListener('change', () => zeige(gezeigt)));
 $('licht').addEventListener('change', e => document.documentElement.style.setProperty('--licht', e.target.value));
 wende();
 jetzt();
