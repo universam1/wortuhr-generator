@@ -107,7 +107,7 @@ fn segments(shape: Shape) -> Vec<Segment> {
 
     // Satzanfänge; nur die verlangten landen im Raster
     let start = |w: &'static str| vec![word(w, w, &[])];
-    vec![start("JETZT"), start("ES"), start("IST"), start("ISCH"), a, middle, b]
+    vec![start("WIR"), start("ES"), start("HABEN"), start("IST"), start("JETZT"), start("ISCH"), a, middle, b]
 }
 
 /// Je Wort die Bitmenge aller Wörter seines Blocks, die sicher davor stehen.

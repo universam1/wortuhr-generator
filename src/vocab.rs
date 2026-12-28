@@ -205,7 +205,8 @@ pub fn variants(hour: u32, minute: u32, opt: &Options) -> Vec<String> {
 
 /// Wählbare Satzanfänge; der erste ist der in `variants` verwendete.
 /// "es is+ch" nutzt das IS von IST und braucht nur zwei Buchstaben mehr.
-pub const ANFAENGE: [&str; 4] = ["es ist", "es isch", "s isch", "jetzt isch"];
+pub const ANFAENGE: [&str; 5] =
+    ["es ist", "es isch", "s isch", "jetzt isch", "wir haben jetzt"];
 
 /// Wörter, die unabhängig von der Zeit leuchten.
 pub const GRUESSE: [&str; 3] = ["feierabend", "mahlzeit", "servus"];
