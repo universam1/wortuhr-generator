@@ -101,7 +101,7 @@ fn cad_makro_enthaelt_alle_teile() {
     let layout = load("a-extras");
     let makro = script(&layout, SCHNITT, "orbitron").unwrap();
     assert_eq!(makro.lines().filter(|l| l.starts_with("    (") && l.contains(", \"")).count(), 15 * 15);
-    assert!(('A'..='I').all(|teil| SCHNITT.contains(teil)));
+    assert!(('A'..='I').chain('a'..='l').all(|teil| SCHNITT.contains(teil)));
     assert!(script(&load("voll"), SCHNITT, "orbitron").is_err());
 }
 

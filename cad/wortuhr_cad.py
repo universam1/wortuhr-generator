@@ -45,38 +45,39 @@ def prisma(punkte, richtung):
     return flaeche.extrude(richtung)
 
 
-# Gitter aus Front und Rand: Spalte 0 und die letzte Spalte sind der Rand, ebenso die Zeilen.
-# Randteile 1..8 im Windmühlenmuster: je Seite ein Streifen aus zwei Teilen.
+# SCHNITT umfasst Front und Rand: RAND_ZELLEN Zellen je Seite gehören zum Rand.
+# Großbuchstaben sind Front-Teile (ihre Finger reichen auch in den Rand), Kleinbuchstaben Randteile.
+# Gesteckt wird erst jede Reihe seitlich, dann Reihe an Reihe.
+REIHEN = ["abc", "dABCe", "fDEFg", "hGHIi", "jkl"]
+
+
 def raender(n, zelle):
-    return [0.0] + [RAND + i * zelle for i in range(n + 1)] + [2 * RAND + n * zelle]
+    r = RAND / RAND_ZELLEN
+    innen = [RAND + i * zelle for i in range(n + 1)]
+    return ([i * r for i in range(RAND_ZELLEN)] + innen
+            + [innen[-1] + (i + 1) * r for i in range(RAND_ZELLEN)])
 
 
-def gitter():
-    n, m = len(SCHNITT[0]), len(SCHNITT)
-    assert n == m, "der Rand setzt eine quadratische Front voraus"
-    k = round((n * ZELLE_B - RAND) / 2 / ZELLE_B)  # Stoß etwa in der Streifenmitte
-    oben = "1" * (k + 1) + "2" * (n - k) + "3"
-    mitte = [("8" if z < n - k else "7") + SCHNITT[z] + ("3" if z < k else "4") for z in range(n)]
-    unten = "7" + "6" * (n - k) + "5" * (k + 1)
-    return [oben] + mitte + [unten]
-
-
-GITTER = gitter()
-X, Y = raender(len(SCHNITT[0]), ZELLE_B), raender(len(SCHNITT), ZELLE_H)
-ZEILEN, SPALTEN = len(GITTER), len(GITTER[0])
-NAMEN = sorted({teil for zeile in GITTER for teil in zeile})
+ZEILEN, SPALTEN = len(SCHNITT), len(SCHNITT[0])
+X = raender(SPALTEN - 2 * RAND_ZELLEN, ZELLE_B)
+Y = raender(ZEILEN - 2 * RAND_ZELLEN, ZELLE_H)
+NAMEN = sorted({teil for zeile in SCHNITT for teil in zeile})
 
 
 def ist_rand(teil):
-    return teil.isdigit()
+    return teil.islower()
 
 
 def teilname(teil):
-    return ("rand_" if ist_rand(teil) else "teil_") + teil
+    return f"rand_{ord(teil) - ord('a') + 1:02d}" if ist_rand(teil) else "teil_" + teil
+
+
+def buchstabenzeile(z):
+    return RAND_ZELLEN <= z < ZEILEN - RAND_ZELLEN
 
 
 def teil_bei(s, z):
-    return GITTER[z][s] if 0 <= s < SPALTEN and 0 <= z < ZEILEN else None
+    return SCHNITT[z][s] if 0 <= s < SPALTEN and 0 <= z < ZEILEN else None
 
 
 def flaeche(zug):
@@ -107,7 +108,7 @@ def schlitz(zuege, stege):
 
 
 def zellen(teil):
-    return [(s, z) for z in range(ZEILEN) for s in range(SPALTEN) if GITTER[z][s] == teil]
+    return [(s, z) for z in range(ZEILEN) for s in range(SPALTEN) if SCHNITT[z][s] == teil]
 
 
 def wand(teil, s, z, ds, dz):
@@ -147,7 +148,7 @@ def durchlaesse(eigene, teil):
             else:
                 y = Y[z + (dz > 0)]
                 schnitte.append(box(X[s], X[s + 1], y - d, y + d, h, RAND_T + 1))
-            if ds and not ist_rand(nachbar):  # Schlitz für das Ende des LED-Streifens
+            if ds and not ist_rand(nachbar) and buchstabenzeile(z):  # Schlitz für das Ende des LED-Streifens
                 y = (Y[z] + Y[z + 1]) / 2
                 schnitte.append(box(x - d, x + d, y - STREIFEN_B / 2, y + STREIFEN_B / 2,
                                     FRONT_D + GITTER_H - STREIFEN_T, RAND_T + 1))
@@ -176,10 +177,10 @@ def puzzleteil(teil):
                 nachbar = teil_bei(s + ds, z + dz)
                 if nachbar not in (None, teil):
                     fremde.add((s + ds, z + dz))
-                    if ds and dz and not rand:  # Eckpfosten, wo nur diagonal ein anderes Teil liegt
+                    if ds and dz:  # Eckpfosten, wo nur diagonal ein anderes Teil liegt
                         x, y = (x1 if ds > 0 else x0), (y1 if dz > 0 else y0)
                         r = NUTWAND
-                        ecken.append(box(x - r, x + r, y - r, y + r, z0 - 1, z1 + 2))
+                        ecken.append(box(x - r, x + r, y - r, y + r, z0 - 1, hoch + 2))
         hohl.append(innen.cut(Part.makeCompound(ecken)) if ecken else innen)
 
     form = koerper[0].fuse(koerper[1:]).removeSplitter() if len(koerper) > 1 else koerper[0]
@@ -233,11 +234,13 @@ def puzzleteil(teil):
     # LED-Streifen: von hinten in alle senkrechten Wände eingelassen
     schnitte = []
     for s, z in eigene:
+        if not buchstabenzeile(z):
+            continue
         y = (Y[z] + Y[z + 1]) / 2
         schnitte.append(box(X[s] - 1.5, X[s + 1] + 1.5,
                             y - STREIFEN_B / 2, y + STREIFEN_B / 2, z1 - STREIFEN_T, z1 + 1))
     for spalte, zeile, _zeichen, zuege, stege in BUCHSTABEN:
-        if SCHNITT[zeile][spalte] == teil:
+        if SCHNITT[zeile + RAND_ZELLEN][spalte + RAND_ZELLEN] == teil:
             for koerperchen in schlitz(zuege, stege):
                 koerperchen.translate(V(RAND, RAND, 0))
                 schnitte.append(koerperchen)

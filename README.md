@@ -112,11 +112,12 @@ cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.
 Uhr 410 x 410 x 25 mm für 12 h mit allen Sprechweisen (`output/a-extras.txt`, 15 x 15), Schrift
 Orbitron, WS2812b mit 60 LEDs/m.
 
-- `teil_A` bis `teil_I`: Front (1,6 mm mit Stegen) und Lichtgitter (7 mm), Schnitt in
-  `cad/schnitt-15x15.txt`.
-- `rand_1` bis `rand_8`: 8 cm breiter Rand, 25 mm tief, hinten offen. Hohlraum für die Elektronik,
-  Schlitze für die Streifen-Enden, Kabeldurchlass unten (14 x 10 mm). Maße (`RAND`, `RAND_T`)
-  oben in `cad/wortuhr_cad.py`.
+- Front und Rand sind ein Puzzle mit einzelnen Zellen als Fingern; Schnitt in
+  `cad/schnitt-15x15.txt` (Großbuchstaben Front, Kleinbuchstaben Rand).
+- `teil_A` bis `teil_I`: Front (1,6 mm mit Stegen) und Lichtgitter (7 mm).
+- `rand_01` bis `rand_12`: 8 cm breiter Rand, 25 mm tief, hinten offen. Hohlraum für die
+  Elektronik, Schlitze für die Streifen-Enden, Kabeldurchlass unten (14 x 10 mm). Maße (`RAND`,
+  `RAND_T`) oben in `cad/wortuhr_cad.py`.
 
 ```bash
 cargo run --release -- cad output/a-extras.txt -o cad/testdruck.FCMacro
@@ -126,9 +127,9 @@ cd cad && WORTUHR_STL=$PWD/stl freecadcmd testdruck.FCMacro && freecadcmd pruefe
 Ergebnis in `cad/stl/`: ein STL je Teil, STEP und FCStd. Jedes Teil ist kleiner als 19 x 19 cm.
 Drucken: ohne Stützen, Sichtseite auf dem Bett.
 
-Zusammenbau mit der Rückseite nach oben: erst die Front (in jeder Reihe seitlich schieben:
-A-B-C, D-E-F, G-H-I, dann Reihe an Reihe), danach den Rand in der Reihenfolge 2, 1, 4, 3, 6, 5, 8, 7,
-jedes Teil entlang seiner langen Seite von außen heranschieben.
+Zusammenbau mit der Rückseite nach oben, reihenweise: in jeder Reihe die Teile von links nach
+rechts seitlich aneinanderschieben (rand 1-3; rand 4, A, B, C, rand 5; rand 6, D, E, F, rand 7;
+rand 8, G, H, I, rand 9; rand 10-12), dann die nächste Reihe von hinten an die fertige schieben.
 
 Zu prüfen: Sitz von Feder und Nut, Streifen in der Aussparung, Gleichmäßigkeit des Lichts hinter
 dem Transparentpapier (von hinten in die Zellen gelegt), Lesbarkeit der Schrift.

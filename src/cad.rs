@@ -12,20 +12,25 @@ pub const LED_PITCH: f64 = 1000.0 / 60.0;
 
 const BUILDER: &str = include_str!("../cad/wortuhr_cad.py");
 
-/// Zerlegung der 15 x 15-Front in Puzzleteile: je Zelle ein Buchstabe A..,
-/// `TEILE_JE_REIHE` Teile nebeneinander.
+/// Zerlegung von Front (15 x 15) und Rand in Puzzleteile: je Zelle ein Buchstabe,
+/// groß für Front-Teile, klein für Randteile.
 pub const SCHNITT: &str = include_str!("../cad/schnitt-15x15.txt");
-const TEILE_JE_REIHE: usize = 3;
 
-/// Makro für die Teile aus `schnitt`; dessen Größe bestimmt den Ausschnitt ab links oben.
+/// Makro für die Teile aus `schnitt`: das Raster plus ringsum gleich viele Randzellen.
 pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, String> {
     let cut: Vec<&str> = schnitt.split_whitespace().collect();
     let (rows, cols) = (cut.len(), cut.first().map_or(0, |r| r.len()));
-    let valid = |r: &&str| r.len() == cols && r.bytes().all(|b| b.is_ascii_uppercase());
+    let valid = |r: &&str| r.len() == cols && r.bytes().all(|b| b.is_ascii_alphabetic());
     if rows == 0 || !cut.iter().all(valid) {
-        return Err("Schnitt: Zeilen aus Großbuchstaben, alle gleich lang".into());
+        return Err("Schnitt: Zeilen aus Buchstaben, alle gleich lang".into());
     }
-    if cols != layout.width() || rows != layout.height() {
+    let rand = cols.saturating_sub(layout.width()) / 2;
+    let front = |r: &&str| r[rand..cols - rand].bytes().all(|b| b.is_ascii_uppercase());
+    if rand == 0
+        || cols != layout.width() + 2 * rand
+        || rows != layout.height() + 2 * rand
+        || !cut[rand..rows - rand].iter().all(front)
+    {
         return Err(format!(
             "Schnitt {cols} x {rows} passt nicht zum Raster {} x {}",
             layout.width(),
@@ -39,8 +44,8 @@ pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, S
         .ok_or(format!("unbekannte Schrift {schrift}; möglich: {}", SCHRIFTEN.map(|s| s.0).join(" ")))?;
     let font = fonts::load(file, name)?;
     let mut letters = String::new();
-    for row in 0..rows {
-        for col in 0..cols {
+    for row in 0..layout.height() {
+        for col in 0..layout.width() {
             let c = filled(layout, row, col);
             let (_, glyph, _) =
                 font.glyphs.iter().find(|g| g.0 == c).ok_or(format!("kein Zeichen für {c:?}"))?;
@@ -72,7 +77,7 @@ pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, S
     Ok(format!(
         "# Erzeugt mit `wortuhr cad`; Änderungen besser in cad/wortuhr_cad.py.\n\
          ZELLE_B, ZELLE_H = {cw:.4}, {ch:.4}\n\
-         TEILE_JE_REIHE = {TEILE_JE_REIHE}\n\
+         RAND_ZELLEN = {rand}\n\
          SCHNITT = {cut:?}\n\
          BUCHSTABEN = [\n{letters}]\n\n{BUILDER}"
     ))
