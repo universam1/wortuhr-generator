@@ -107,31 +107,32 @@ cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.
 
 ![Vergleich](docs/front/vergleich.png)
 
-## Testdruck (FreeCAD, FDM)
+## Druck-Set (FreeCAD, FDM)
 
-![Testdruck](docs/cad/testdruck.png)
+Uhr 410 x 410 x 25 mm für 12 h mit allen Sprechweisen (`output/a-extras.txt`, 15 x 15), Schrift
+Orbitron, WS2812b mit 60 LEDs/m.
 
-Die ganze Front (17 x 11) in 15 verzahnten Puzzleteilen, 8,6 mm tief, für WS2812b mit 60 LEDs/m.
-Front (1,6 mm, Michroma mit Stegen) und Lichtgitter (7 mm) sind ein Teil. Transparentpapier wird
-als Schnipsel (ca. 15 x 15 mm) von hinten in die Zellen gelegt. Der Schnitt steht in
-`cad/schnitt-17x11.txt`.
+- `teil_A` bis `teil_I`: Front (1,6 mm mit Stegen) und Lichtgitter (7 mm), Schnitt in
+  `cad/schnitt-15x15.txt`.
+- `rand_1` bis `rand_8`: 8 cm breiter Rand, 25 mm tief, hinten offen. Hohlraum für die Elektronik,
+  Schlitze für die Streifen-Enden, Kabeldurchlass unten (14 x 10 mm). Maße (`RAND`, `RAND_T`)
+  oben in `cad/wortuhr_cad.py`.
 
 ```bash
-cargo run --release -- cad output/a-17x11.txt -o cad/testdruck.FCMacro
-WORTUHR_STL=cad/stl freecadcmd cad/testdruck.FCMacro   # oder in FreeCAD als Makro ausführen
+cargo run --release -- cad output/a-extras.txt -o cad/testdruck.FCMacro
+cd cad && WORTUHR_STL=$PWD/stl freecadcmd testdruck.FCMacro && freecadcmd pruefen.py
 ```
 
-Ergebnis in `cad/stl/`: ein STL je Teil (`teil_A.stl` bis `teil_O.stl`), `druckplatte_ABFG.stl`
-(vier Probeteile, 156 x 156 mm), STEP und FCStd. Passungen und Maße stehen oben in
-`cad/wortuhr_cad.py`. Prüfen (aus `cad/`): `freecadcmd pruefen.py`.
+Ergebnis in `cad/stl/`: ein STL je Teil, STEP und FCStd. Jedes Teil ist kleiner als 19 x 19 cm.
+Drucken: ohne Stützen, Sichtseite auf dem Bett.
 
-Drucken: ohne Stützen, so wie die STL liegen (Sichtseite auf dem Bett). Zusammenbau mit der
-Rückseite nach oben: in jeder Reihe die Teile von links nach rechts seitlich aneinanderschieben,
-dann die nächste Reihe von hinten an die fertige schieben.
+Zusammenbau mit der Rückseite nach oben: erst die Front (in jeder Reihe seitlich schieben:
+A-B-C, D-E-F, G-H-I, dann Reihe an Reihe), danach den Rand in der Reihenfolge 2, 1, 4, 3, 6, 5, 8, 7,
+jedes Teil entlang seiner langen Seite von außen heranschieben.
 
 Zu prüfen: Sitz von Feder und Nut, Streifen in der Aussparung, Gleichmäßigkeit des Lichts hinter
-dem Papier, Lesbarkeit der Schrift.
+dem Transparentpapier (von hinten in die Zellen gelegt), Lesbarkeit der Schrift.
 
 ## Später
 
-Rahmen, Rückwand mit Verdrahtung und Elektronik, CAM für CNC.
+Rückwand mit Verdrahtung und Elektronik, CAM für CNC.

@@ -1,4 +1,4 @@
-//! Erzeugt das FreeCAD-Makro für die gekachelte Front mit Lichtgitter.
+//! Erzeugt das FreeCAD-Makro für die gekachelte Front mit Lichtgitter und hohlem Rand.
 //!
 //! Die Buchstaben kommen aus `fonts` (freie Schrift mit automatischen Stegen);
 //! die Volumenkörper baut `cad/wortuhr_cad.py`, das hinter die Daten gehängt wird.
@@ -12,10 +12,10 @@ pub const LED_PITCH: f64 = 1000.0 / 60.0;
 
 const BUILDER: &str = include_str!("../cad/wortuhr_cad.py");
 
-/// Zerlegung der 17 x 11-Front in Puzzleteile: je Zelle ein Buchstabe A..,
+/// Zerlegung der 15 x 15-Front in Puzzleteile: je Zelle ein Buchstabe A..,
 /// `TEILE_JE_REIHE` Teile nebeneinander.
-pub const SCHNITT: &str = include_str!("../cad/schnitt-17x11.txt");
-const TEILE_JE_REIHE: usize = 5;
+pub const SCHNITT: &str = include_str!("../cad/schnitt-15x15.txt");
+const TEILE_JE_REIHE: usize = 3;
 
 /// Makro für die Teile aus `schnitt`; dessen Größe bestimmt den Ausschnitt ab links oben.
 pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, String> {

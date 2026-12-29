@@ -14,7 +14,7 @@ const HELP: &str = "wortuhr <Befehl>
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
-  cad DATEI -o MAKRO.FCMacro [--schnitt DATEI] [--schrift michroma]
+  cad DATEI -o MAKRO.FCMacro [--schnitt DATEI] [--schrift orbitron]
   simulator -o HTML
   corpus [Wortschatz]
   study [--sekunden 30]
@@ -49,7 +49,7 @@ fn parse() -> Result<Args, String> {
         all: false,
         cell: None,
         cut: None,
-        font: "michroma".into(),
+        font: "orbitron".into(),
         plate: 189.0,
         time: None,
     };
