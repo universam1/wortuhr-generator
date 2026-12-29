@@ -145,3 +145,14 @@ fn eingebettete_schriften_sind_druckbar() {
         }
     }
 }
+
+#[test]
+fn viertel_zehn_ist_waehlbar() {
+    let has = |opt: &Options| variants(9, 15, opt).iter().any(|v| v == "es ist vier+tel zehn");
+    let mut opt = Options::default();
+    assert!(has(&opt));
+    opt.without("viertel").unwrap();
+    opt.without("viertelnach").unwrap();
+    assert!(!has(&opt));
+    assert_eq!(variants(9, 15, &opt)[0], "es ist vier+tel nach neun");
+}

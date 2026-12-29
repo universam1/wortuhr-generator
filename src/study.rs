@@ -16,10 +16,11 @@ struct Outcome {
     constructed: usize,
 }
 
-const GROUPS: [(&str, &str); 8] = [
+const GROUPS: [(&str, &str); 9] = [
     ("digital („elf Uhr fünfzehn“)", "digital"),
     ("vor/nach Stunde („zehn nach elf“)", "relativ"),
     ("vor/nach halb", "halb"),
+    ("„viertel zehn“", "viertel"),
     ("vor/nach viertel und dreiviertel", "viertelbezug"),
     ("„viertel nach/vor“ Stunde", "viertelnach"),
     ("„dreiviertel“", "dreiviertel"),
@@ -40,7 +41,7 @@ fn tables() -> Vec<Table> {
     let all12 = Options::default();
     let all24 = Options { stunden: Stunden::Beide, ..all12 };
     let standard = Options { nur_standard: true, ..all12 };
-    let digital_only = ["relativ", "halb", "viertelbezug", "viertelnach", "dreiviertel", "punkt", "minuten"];
+    let digital_only = ["relativ", "halb", "viertel", "viertelbezug", "viertelnach", "dreiviertel", "punkt", "minuten"];
     let mut out: Vec<Table> = vec![(
         "12 und 24 Stunden".into(),
         vec![
@@ -117,6 +118,7 @@ fn describe(opt: &Options) -> String {
         (opt.digital, base.digital, "digital"),
         (opt.relativ, base.relativ, "relativ"),
         (opt.halb_bezug, base.halb_bezug, "halb"),
+        (opt.viertel, base.viertel, "viertel"),
         (opt.viertel_bezug, base.viertel_bezug, "viertelbezug"),
         (opt.viertel_nach, base.viertel_nach, "viertelnach"),
         (opt.dreiviertel, base.dreiviertel, "dreiviertel"),

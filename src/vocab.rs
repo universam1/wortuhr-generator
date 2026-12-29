@@ -49,6 +49,8 @@ pub struct Options {
     pub relativ: bool,
     /// "fünf vor halb"
     pub halb_bezug: bool,
+    /// "viertel zehn" für 9:15
+    pub viertel: bool,
     /// "fünf vor viertel", "nach dreiviertel"
     pub viertel_bezug: bool,
     /// "viertel nach elf", "viertel vor zwölf"
@@ -72,6 +74,7 @@ impl Default for Options {
             digital: true,
             relativ: true,
             halb_bezug: true,
+            viertel: true,
             viertel_bezug: true,
             viertel_nach: true,
             dreiviertel: true,
@@ -90,6 +93,7 @@ impl Options {
             "digital" => &mut self.digital,
             "relativ" => &mut self.relativ,
             "halb" => &mut self.halb_bezug,
+            "viertel" => &mut self.viertel,
             "viertelbezug" => &mut self.viertel_bezug,
             "viertelnach" => &mut self.viertel_nach,
             "dreiviertel" => &mut self.dreiviertel,
@@ -153,8 +157,10 @@ pub fn variants(hour: u32, minute: u32, opt: &Options) -> Vec<String> {
     let mut out = Vec::new();
     // Viertelformen zuerst, sie sind im Süden die Standardform
     if minute == 15 {
-        out.push(format!("{Q} {n}"));
-        if opt.viertel_nach {
+        if opt.viertel {
+            out.push(format!("{Q} {n}"));
+        }
+        if opt.viertel_nach || !opt.viertel {
             out.push(format!("{Q} nach {h}"));
         }
     }
@@ -188,7 +194,9 @@ pub fn variants(hour: u32, minute: u32, opt: &Options) -> Vec<String> {
             rel(&mut out, 60 - minute, "vor", n);
         }
         if opt.viertel_bezug {
-            around(&mut out, 15, &format!("{Q} {n}"));
+            if opt.viertel {
+                around(&mut out, 15, &format!("{Q} {n}"));
+            }
             if opt.dreiviertel {
                 around(&mut out, 45, &format!("drei+{Q} {n}"));
             }

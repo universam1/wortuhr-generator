@@ -1,5 +1,5 @@
 //! Web-Simulator: eine HTML-Datei mit einem vorberechneten Raster je
-//! Wortschatz-Auswahl (Stundenzählung x 8 Gruppen) und der Schablonenschrift.
+//! Wortschatz-Auswahl (Stundenzählung x 9 Gruppen) und der Schablonenschrift.
 
 use crate::construct::construct_extras;
 use crate::fonts::{self, SCHRIFTEN};
@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 /// Reihenfolge der Bits; muss zu `GRUPPEN` in simulator.html passen.
-const GROUPS: [&str; 8] = [
-    "digital", "relativ", "halb", "viertelbezug", "viertelnach", "dreiviertel", "minuten", "punkt",
+const GROUPS: [&str; 9] = [
+    "digital", "relativ", "halb", "viertel", "viertelbezug", "viertelnach", "dreiviertel", "minuten", "punkt",
 ];
 
 /// Kantenlänge des Quadrats um das Raster; bei Gleichstand zählen die Zellen.
@@ -20,10 +20,10 @@ fn edge(layout: &Layout) -> f64 {
     side + layout.cells() as f64 / 1000.0
 }
 
-/// Auswahl Nummer `key`: Bits 0..8 = Gruppe an, darüber die Stundenzählung.
+/// Auswahl Nummer `key`: je Gruppe ein Bit, darüber die Stundenzählung.
 fn options(key: usize) -> Options {
     let mut opt = Options {
-        stunden: [Stunden::Zwoelf, Stunden::Vierundzwanzig, Stunden::Beide][key >> 8],
+        stunden: [Stunden::Zwoelf, Stunden::Vierundzwanzig, Stunden::Beide][key >> GROUPS.len()],
         ..Options::default()
     };
     for (bit, group) in GROUPS.iter().enumerate() {

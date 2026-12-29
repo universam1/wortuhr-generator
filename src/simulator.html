@@ -122,7 +122,7 @@
 const SCHRIFT = __SCHRIFT__;
 // freie Schriften als Ausschnitte: Pfad d, Verbreiterung v, Stege s (mm in der Zelle)
 const FONTS = __FONTS__;
-// je Auswahl (Gruppen-Bits + 256 * Stundenzählung) das Raster, Zeilen mit "/" getrennt
+// je Auswahl (Gruppen-Bits + 512 * Stundenzählung) das Raster, Zeilen mit "/" getrennt
 const RASTER = __RASTER__;
 
 // ---- Wortschatz: Gegenstück zu src/vocab.rs, im Test Satz für Satz verglichen ----
@@ -130,6 +130,7 @@ const GRUPPEN = [
   ['digital', 'digital: „elf Uhr fünfzehn“'],
   ['relativ', 'vor/nach Stunde: „zehn nach elf“'],
   ['halb', 'vor/nach halb'],
+  ['viertel', '„viertel zehn“ (= 9:15)'],
   ['viertelbezug', 'vor/nach viertel und dreiviertel'],
   ['viertelnach', '„viertel nach/vor“ Stunde'],
   ['dreiviertel', '„dreiviertel“'],
@@ -164,8 +165,8 @@ function varianten(stunde, minute, o) {
     if (diff >= 1 && diff <= 10) rel(diff, minute > anker ? 'nach' : 'vor', ziel);
   };
   if (minute === 15) {
-    aus.push(`${Q} ${n}`);
-    if (o.viertelnach) aus.push(`${Q} nach ${h}`);
+    if (o.viertel) aus.push(`${Q} ${n}`);
+    if (o.viertelnach || !o.viertel) aus.push(`${Q} nach ${h}`);
   }
   if (minute === 30) aus.push(`halb ${n}`);
   if (minute === 45) {
@@ -180,7 +181,7 @@ function varianten(stunde, minute, o) {
     if (o.relativ && minute < 30) rel(minute, 'nach', h);
     if (o.relativ && minute > 30) rel(60 - minute, 'vor', n);
     if (o.viertelbezug) {
-      um(15, `${Q} ${n}`);
+      if (o.viertel) um(15, `${Q} ${n}`);
       if (o.dreiviertel) um(45, `drei+${Q} ${n}`);
     }
     if (o.digital) aus.push(...uhr.map(u => `${u} ${zahl(minute)}`));
@@ -223,7 +224,7 @@ function gruesse() {
   return an;
 }
 const $ = id => document.getElementById(id);
-const ALLE = 255;
+const ALLE = 511; // alle Gruppen-Bits an
 const JE_PLATTE = Math.floor(190 / SCHRIFT.zelle[0]);
 let minute = 0, live = true, raffer = null, zeilen = [], opt = {}, formen = [];
 
@@ -262,22 +263,22 @@ function zeichne(raster) {
 
 // Auswahl übernehmen: Raster wählen und neu zeichnen
 function wende() {
-  let wahl = bits() + 256 * +$('stunden').value;
+  let wahl = bits() + (ALLE + 1) * +$('stunden').value;
   // Eine Auswahl, mit der nicht jede Minute sagbar ist, wird zurückgenommen;
   // sonst hätte die Uhr zu manchen Zeiten nichts anzuzeigen.
   const geht = RASTER[wahl] !== null;
   if (!geht) {
-    wahl = bits(opt) + 256 * opt.stunden;
+    wahl = bits(opt) + (ALLE + 1) * opt.stunden;
     GRUPPEN.forEach(([name]) => { $(name).checked = opt[name]; });
     $('stunden').value = opt.stunden;
   }
   $('hinweis').textContent = geht ? '' : 'Das bleibt an: sonst wäre nicht jede Minute sagbar. Es braucht „digital“ oder „vor/nach Stunde“.';
-  opt = { stunden: wahl >> 8 };
+  opt = { stunden: wahl >> GRUPPEN.length };
   GRUPPEN.forEach(([name], i) => { opt[name] = !!(wahl >> i & 1); });
-  const raster = RASTER[$('fest').checked ? ALLE + 256 * 2 : wahl];
+  const raster = RASTER[$('fest').checked ? ALLE + (ALLE + 1) * 2 : wahl];
   const [b, h] = zeichne(raster);
   const n = zeilen.length * zeilen[0].length;
-  const alles = RASTER[ALLE + 256 * opt.stunden].replaceAll('/', '').length;
+  const alles = RASTER[ALLE + (ALLE + 1) * opt.stunden].replaceAll('/', '').length;
   $('info').textContent = `Raster ${zeilen[0].length} × ${zeilen.length} = ${n} Buchstaben` +
     ($('fest').checked ? ' (fest)' : n === alles ? '' : ` (${n > alles ? '+' : '−'}${Math.abs(n - alles)} gegenüber allen Sprechweisen)`) +
     ` · ${Math.round(b)} × ${Math.round(h)} mm bei 16,7 mm Raster · ${Math.ceil(zeilen[0].length / JE_PLATTE) * Math.ceil(zeilen.length / JE_PLATTE)} Druckplatte(n) bis 19 cm`;

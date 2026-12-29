@@ -19,7 +19,7 @@ const HELP: &str = "wortuhr <Befehl>
   corpus [Wortschatz]
   study [--sekunden 30]
 Wortschatz: --stunden 12|24|beide  --ohne GRUPPE,...  --raster 5  --standard
-Gruppen: digital relativ halb viertelbezug viertelnach dreiviertel minuten punkt";
+Gruppen: digital relativ halb viertel viertelbezug viertelnach dreiviertel minuten punkt";
 
 struct Args {
     positional: Vec<String>,
