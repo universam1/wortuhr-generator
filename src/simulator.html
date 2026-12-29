@@ -20,6 +20,8 @@
   fieldset { border: 1px solid #bbb7af; border-radius: 8px; margin: 12px 0; padding: 8px 12px; }
   fieldset label { display: inline-block; margin: 3px 14px 3px 0; }
   fieldset input { padding: 0; }
+  #hinweis { color: #a3260f; margin: 4px 0; }
+  #hinweis:empty { display: none; }
   .info { text-align: center; margin: 8px 0; font-variant-numeric: tabular-nums; }
   svg polyline { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
   svg text { stroke: none; fill: #3c3c3a; text-anchor: middle; transition: fill .25s; }
@@ -102,6 +104,7 @@
   <fieldset>
     <legend>Wortschatz</legend>
     <div id="gruppen"></div>
+    <p id="hinweis" role="alert"></p>
     <div>
       <label>Zahlen vor „Uhr“
         <select id="stunden">
@@ -224,7 +227,7 @@ const ALLE = 255;
 const JE_PLATTE = Math.floor(190 / SCHRIFT.zelle[0]);
 let minute = 0, live = true, raffer = null, zeilen = [], opt = {}, formen = [];
 
-const bits = () => GRUPPEN.reduce((m, [name], i) => m | ($(name).checked ? 1 << i : 0), 0);
+const bits = von => GRUPPEN.reduce((m, [name], i) => m | ((von ? von[name] : $(name).checked) ? 1 << i : 0), 0);
 
 function zeichne(raster) {
   zeilen = raster.split('/');
@@ -259,14 +262,19 @@ function zeichne(raster) {
 
 // Auswahl übernehmen: Raster wählen und neu zeichnen
 function wende() {
-  opt = { stunden: +$('stunden').value };
-  GRUPPEN.forEach(([name]) => { opt[name] = $(name).checked; });
-  const key = $('fest').checked ? ALLE + 256 * 2 : bits() + 256 * opt.stunden;
-  const raster = RASTER[key];
-  if (!raster) {
-    $('info').textContent = 'Mit dieser Auswahl ist nicht jede Minute sagbar. Bitte „digital“ oder „vor/nach Stunde“ einschalten.';
-    return;
+  let wahl = bits() + 256 * +$('stunden').value;
+  // Eine Auswahl, mit der nicht jede Minute sagbar ist, wird zurückgenommen;
+  // sonst hätte die Uhr zu manchen Zeiten nichts anzuzeigen.
+  const geht = RASTER[wahl] !== null;
+  if (!geht) {
+    wahl = bits(opt) + 256 * opt.stunden;
+    GRUPPEN.forEach(([name]) => { $(name).checked = opt[name]; });
+    $('stunden').value = opt.stunden;
   }
+  $('hinweis').textContent = geht ? '' : 'Das bleibt an: sonst wäre nicht jede Minute sagbar. Es braucht „digital“ oder „vor/nach Stunde“.';
+  opt = { stunden: wahl >> 8 };
+  GRUPPEN.forEach(([name], i) => { opt[name] = !!(wahl >> i & 1); });
+  const raster = RASTER[$('fest').checked ? ALLE + 256 * 2 : wahl];
   const [b, h] = zeichne(raster);
   const n = zeilen.length * zeilen[0].length;
   const alles = RASTER[ALLE + 256 * opt.stunden].replaceAll('/', '').length;
