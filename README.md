@@ -109,7 +109,8 @@ cargo run --release -- render /tmp/g17.txt --zelle 10.4x16 --zeit 3:45 -o front.
 
 ## Druck-Set (FreeCAD, FDM)
 
-Uhr 410 x 410 x 25 mm für 12 h mit allen Sprechweisen (`output/a-extras.txt`, 15 x 15), Schrift
+Uhr 410 x 410 x 25 mm für 24 h mit allen Sprechweisen (`output/24h-extras.txt`, 15 x 15, erzeugt mit
+`generate --extras --stunden beide`), Schrift
 Orbitron, WS2812b mit 60 LEDs/m.
 
 - Front und Rand sind ein Puzzle mit einzelnen Zellen als Fingern; Schnitt in
@@ -120,7 +121,7 @@ Orbitron, WS2812b mit 60 LEDs/m.
   `RAND_T`) oben in `cad/wortuhr_cad.py`.
 
 ```bash
-cargo run --release -- cad output/a-extras.txt -o cad/testdruck.FCMacro
+cargo run --release -- cad output/24h-extras.txt -o cad/testdruck.FCMacro
 cd cad && WORTUHR_STL=$PWD/stl freecadcmd testdruck.FCMacro && freecadcmd pruefen.py
 ```
 
@@ -147,7 +148,7 @@ erlaubt. Stege und Rand gleich hoch, 22 mm gesamt (`--tiefe`), LED-Fläche
 16 mm hinter der Front (`--led-abstand`, Aussparung dafür 2,8 mm tief). 15 Front- und 20 Randteile.
 
 ```bash
-cargo run --release -- cad output/a-extras.txt --schnitt cad/schnitt-doppelt.txt --schrift sirinstencil --zelle 26x33.3333 --senkrecht --tiefe 22 --led-abstand 16 -o cad/doppelt.FCMacro
+cargo run --release -- cad output/24h-extras.txt --schnitt cad/schnitt-doppelt.txt --schrift sirinstencil --zelle 26x33.3333 --senkrecht --tiefe 22 --led-abstand 16 -o cad/doppelt.FCMacro
 cd cad && WORTUHR_STL=$PWD/stl-doppelt freecadcmd doppelt.FCMacro && WORTUHR_MAKRO=doppelt.FCMacro freecadcmd pruefen.py
 ```
 
