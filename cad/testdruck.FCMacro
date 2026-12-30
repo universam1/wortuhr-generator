@@ -1,6 +1,7 @@
 # Erzeugt mit `wortuhr cad`; Änderungen besser in cad/wortuhr_cad.py.
 ZELLE_B, ZELLE_H = 16.6667, 16.6667
 RAND_ZELLEN = 5
+REIHEN = ["abc", "dABCe", "fDEFg", "hGHIi", "jkl"]
 SCHNITT = ["aaaaaaaaabbbbbbbccccccccc", "aaaaaaaaaabbbbbbbcccccccc", "aaaaaaaaabbbbbbbbcccccccc", "aaaaaaaabbbbbbbbbcccccccc", "aaaaaAaaaAbbBbbCbCcCcccec", "daddaAAAAABBBBBCCCCCCecee", "ddddAAAAAAABBBBBCCCCeeeee", "dddddAAAAABBBBBCCCCCeeeee", "dddddAAAAABBBBBCCCCCeeeee", "fddfAADAADBBBBBCFCCCeegee", "ffdfDDDADDEEBEEFFFCFFeggg", "fffffDDDDEEEEEEFFFFFggggg", "ffffDDDDDDDEEEEFFFFFFgggg", "fffffDDDDDEEEEEFFFFFggggg", "hffffDDGDGEEHEEEIFIFFiggi", "hhfhhGGGDGGHHHEIIIIFiiiii", "hhhhhGGGGGHHHHHIIIIIIiiii", "hhhhGGGGGGHHHHHIIIIIiiiii", "hhhhhGGGGHHHHHHIIIIIIiiii", "hhhhGGGGGGHHHHHIIIIIlilii", "jjhjjGjGjGkHkkHkkllllilll", "jjjjjjjjjkkkkkkkkllllllll", "jjjjjjjjkkkkkkkklllllllll", "jjjjjjjjjkkkkkkkkllllllll", "jjjjjjjjjkkkkkkklllllllll"]
 BUCHSTABEN = [
     (0, 0, "W", [[(5.088,14.000),(5.088,14.000),(2.167,2.667),(3.590,2.667),(5.626,10.529),(7.656,2.667),(9.013,2.667),(11.055,10.529),(13.080,2.667),(14.508,2.667),(11.586,14.000),(10.512,14.000),(8.332,5.580),(6.157,14.000),(5.088,14.000)]], []),
@@ -247,7 +248,8 @@ from FreeCAD import Vector as V
 
 # --- Parameter in mm --------------------------------------------------------
 FRONT_D = 1.6        # Dicke der Front
-GITTER_H = 7.0       # Tiefe des Lichtgitters hinter der Front
+GITTER_H = globals().get("GITTER_H", 7.0)  # Tiefe des Lichtgitters (`--gitter`)
+SENKRECHT = globals().get("SENKRECHT", False)  # LED-Streifen senkrecht (`--senkrecht`)
 WAND = 1.2           # Stege im Gitter
 AUSSENWAND = 1.6     # Rand ohne Nachbarkachel
 NUTWAND = 2.1        # Kachelwand mit Nut
@@ -263,7 +265,7 @@ STREIFEN_T = 1.4     # Tiefe: Platine, Kleber und Lötpunkte
 RAND = 80.0          # Breite des Rands rundherum
 RAND_T = 25.0        # Tiefe des Rands samt Front (hinten offen, Platz für die Elektronik)
 RAND_WAND = 2.0      # Außenwand des Rands
-RAND_STEG = 10.0     # Höhe der Stoßwände zwischen Randteilen (darüber laufen die Kabel)
+RAND_STEG = max(10.0, FRONT_D + GITTER_H / 2 + 4)  # Höhe der Stoßwände zwischen Randteilen (darüber laufen die Kabel)
 KABEL_B, KABEL_T = 14.0, 10.0  # Kabeldurchlass unten in der Außenwand, von hinten offen
 BETT = 190.0         # größte erlaubte Kantenlänge eines Teils
 
@@ -280,7 +282,6 @@ def prisma(punkte, richtung):
 # SCHNITT umfasst Front und Rand: RAND_ZELLEN Zellen je Seite gehören zum Rand.
 # Großbuchstaben sind Front-Teile (ihre Finger reichen auch in den Rand), Kleinbuchstaben Randteile.
 # Gesteckt wird erst jede Reihe seitlich, dann Reihe an Reihe.
-REIHEN = ["abc", "dABCe", "fDEFg", "hGHIi", "jkl"]
 
 
 def raender(n, zelle):
@@ -304,8 +305,10 @@ def teilname(teil):
     return f"rand_{ord(teil) - ord('a') + 1:02d}" if ist_rand(teil) else "teil_" + teil
 
 
-def buchstabenzeile(z):
-    return RAND_ZELLEN <= z < ZEILEN - RAND_ZELLEN
+def mit_streifen(s, z):
+    """Liegt die Zelle in einer Zeile bzw. Spalte mit LED-Streifen?"""
+    i, n = (s, SPALTEN) if SENKRECHT else (z, ZEILEN)
+    return RAND_ZELLEN <= i < n - RAND_ZELLEN
 
 
 def teil_bei(s, z):
@@ -380,10 +383,15 @@ def durchlaesse(eigene, teil):
             else:
                 y = Y[z + (dz > 0)]
                 schnitte.append(box(X[s], X[s + 1], y - d, y + d, h, RAND_T + 1))
-            if ds and not ist_rand(nachbar) and buchstabenzeile(z):  # Schlitz für das Ende des LED-Streifens
-                y = (Y[z] + Y[z + 1]) / 2
-                schnitte.append(box(x - d, x + d, y - STREIFEN_B / 2, y + STREIFEN_B / 2,
-                                    FRONT_D + GITTER_H - STREIFEN_T, RAND_T + 1))
+            # Schlitz für das Ende des LED-Streifens
+            if bool(dz) == SENKRECHT and not ist_rand(nachbar) and mit_streifen(s, z):
+                z_ab = FRONT_D + GITTER_H - STREIFEN_T
+                if SENKRECHT:
+                    m = (X[s] + X[s + 1]) / 2
+                    schnitte.append(box(m - STREIFEN_B / 2, m + STREIFEN_B / 2, y - d, y + d, z_ab, RAND_T + 1))
+                else:
+                    m = (Y[z] + Y[z + 1]) / 2
+                    schnitte.append(box(x - d, x + d, m - STREIFEN_B / 2, m + STREIFEN_B / 2, z_ab, RAND_T + 1))
     schnitte = [c.common(innen) for c in schnitte]
     mitte = X[-1] / 2
     schnitte.append(box(mitte - KABEL_B / 2, mitte + KABEL_B / 2, Y[-1] - RAND_WAND - 1,
@@ -463,14 +471,19 @@ def puzzleteil(teil):
 
     if rand:
         return form.removeSplitter()
-    # LED-Streifen: von hinten in alle senkrechten Wände eingelassen
+    # LED-Streifen: von hinten in alle Wände quer zum Streifen eingelassen
     schnitte = []
     for s, z in eigene:
-        if not buchstabenzeile(z):
+        if not mit_streifen(s, z):
             continue
-        y = (Y[z] + Y[z + 1]) / 2
-        schnitte.append(box(X[s] - 1.5, X[s + 1] + 1.5,
-                            y - STREIFEN_B / 2, y + STREIFEN_B / 2, z1 - STREIFEN_T, z1 + 1))
+        if SENKRECHT:
+            m = (X[s] + X[s + 1]) / 2
+            schnitte.append(box(m - STREIFEN_B / 2, m + STREIFEN_B / 2,
+                                Y[z] - 1.5, Y[z + 1] + 1.5, z1 - STREIFEN_T, z1 + 1))
+        else:
+            m = (Y[z] + Y[z + 1]) / 2
+            schnitte.append(box(X[s] - 1.5, X[s + 1] + 1.5,
+                                m - STREIFEN_B / 2, m + STREIFEN_B / 2, z1 - STREIFEN_T, z1 + 1))
     for spalte, zeile, _zeichen, zuege, stege in BUCHSTABEN:
         if SCHNITT[zeile + RAND_ZELLEN][spalte + RAND_ZELLEN] == teil:
             for koerperchen in schlitz(zuege, stege):

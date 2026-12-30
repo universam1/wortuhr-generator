@@ -14,7 +14,7 @@ const HELP: &str = "wortuhr <Befehl>
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
-  cad DATEI -o MAKRO.FCMacro [--schnitt DATEI] [--schrift orbitron]
+  cad DATEI -o MAKRO.FCMacro [--schnitt DATEI] [--schrift orbitron] [--zelle BxH] [--senkrecht] [--gitter 7]
   simulator -o HTML
   corpus [Wortschatz]
   study [--sekunden 30]
@@ -32,6 +32,8 @@ struct Args {
     all: bool,
     cell: Option<(f64, f64)>,
     cut: Option<String>,
+    vertical: bool,
+    depth: f64,
     font: String,
     plate: f64,
     time: Option<String>,
@@ -49,6 +51,8 @@ fn parse() -> Result<Args, String> {
         all: false,
         cell: None,
         cut: None,
+        vertical: false,
+        depth: 7.0,
         font: "orbitron".into(),
         plate: 189.0,
         time: None,
@@ -67,6 +71,8 @@ fn parse() -> Result<Args, String> {
             "--zelle" => args.cell = Some(pair(&value()?).ok_or_else(bad)?),
             "--schrift" => args.font = value()?,
             "--schnitt" => args.cut = Some(value()?),
+            "--senkrecht" => args.vertical = true,
+            "--gitter" => args.depth = value()?.parse().map_err(|_| bad())?,
             "--standard" => args.options.nur_standard = true,
             "--sekunden" => args.seconds = Some(value()?.parse().map_err(|_| bad())?),
             "--raster" => args.options.raster = value()?.parse().map_err(|_| bad())?,
@@ -172,7 +178,12 @@ fn run() -> Result<bool, String> {
                 Some(path) => std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
                 None => cad::SCHNITT.into(),
             };
-            let script = cad::script(&layout, &cut, &args.font)?;
+            let grid = (args.cell.is_some() || args.vertical).then(|| cad::Grid {
+                cell: args.cell.unwrap_or(CELL),
+                vertical: args.vertical,
+                depth: args.depth,
+            });
+            let script = cad::script(&layout, &cut, &args.font, grid)?;
             match &args.output {
                 Some(path) => std::fs::write(path, script).map_err(|e| format!("{path}: {e}"))?,
                 None => out += &script,

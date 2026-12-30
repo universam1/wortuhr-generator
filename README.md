@@ -134,6 +134,20 @@ rand 8, G, H, I, rand 9; rand 10-12), dann die nächste Reihe von hinten an die 
 Zu prüfen: Sitz von Feder und Nut, Streifen in der Aussparung, Gleichmäßigkeit des Lichts hinter
 dem Transparentpapier (von hinten in die Zellen gelegt), Lesbarkeit der Schrift.
 
+### Variante mit doppeltem Raster, Streifen senkrecht
+
+550 x 660 x 25 mm, Sirin Stencil, Zelle 26 x 33,3 mm: je Buchstabe zwei LEDs übereinander
+(15 Streifen zu je 30 LEDs). Die Spalte ist so schmal, wie es das breiteste Zeichen (W, 22 mm)
+erlaubt. Lichtgitter 14 mm (`--gitter`). 15 Front- und 20 Randteile.
+
+```bash
+cargo run --release -- cad output/a-extras.txt --schnitt cad/schnitt-doppelt.txt --schrift sirinstencil --zelle 26x33.3333 --senkrecht --gitter 14 -o cad/doppelt.FCMacro
+cd cad && WORTUHR_STL=$PWD/stl-doppelt freecadcmd doppelt.FCMacro && WORTUHR_MAKRO=doppelt.FCMacro freecadcmd pruefen.py
+```
+
+Gesteckt wird wie oben reihenweise; die Reihen stehen in der ersten Zeile von
+`cad/schnitt-doppelt.txt` (klein Rand, groß Front; `a` ist `rand_01`).
+
 ## Später
 
 Rückwand mit Verdrahtung und Elektronik, CAM für CNC.

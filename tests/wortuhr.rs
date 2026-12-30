@@ -99,10 +99,10 @@ fn schablonenschrift_hat_keine_inseln() {
 fn cad_makro_enthaelt_alle_teile() {
     use wortuhr::cad::{script, SCHNITT};
     let layout = load("a-extras");
-    let makro = script(&layout, SCHNITT, "orbitron").unwrap();
+    let makro = script(&layout, SCHNITT, "orbitron", None).unwrap();
     assert_eq!(makro.lines().filter(|l| l.starts_with("    (") && l.contains(", \"")).count(), 15 * 15);
     assert!(('A'..='I').chain('a'..='l').all(|teil| SCHNITT.contains(teil)));
-    assert!(script(&load("voll"), SCHNITT, "orbitron").is_err());
+    assert!(script(&load("voll"), SCHNITT, "orbitron", None).is_err());
 }
 
 #[test]

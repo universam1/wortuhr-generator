@@ -16,9 +16,23 @@ const BUILDER: &str = include_str!("../cad/wortuhr_cad.py");
 /// groß für Front-Teile, klein für Randteile.
 pub const SCHNITT: &str = include_str!("../cad/schnitt-15x15.txt");
 
+/// Luft um den breitesten Buchstaben und über hohen Zeichen (eigene Zellgröße).
+const MARGIN: f64 = 3.8;
+const TOP: f64 = 2.5;
+
+/// Abweichendes Raster: Zelle (Breite, Höhe), Lage der LED-Streifen, Gittertiefe.
+#[derive(Clone, Copy)]
+pub struct Grid {
+    pub cell: (f64, f64),
+    pub vertical: bool,
+    pub depth: f64,
+}
+
 /// Makro für die Teile aus `schnitt`: das Raster plus ringsum gleich viele Randzellen.
-pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, String> {
-    let cut: Vec<&str> = schnitt.split_whitespace().collect();
+pub fn script(layout: &Layout, schnitt: &str, schrift: &str, grid: Option<Grid>) -> Result<String, String> {
+    let (header, lines): (Vec<&str>, Vec<&str>) = schnitt.lines().partition(|l| l.starts_with('#'));
+    let order: Vec<&str> = header.iter().flat_map(|l| l[1..].split_whitespace()).collect();
+    let cut: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
     let (rows, cols) = (cut.len(), cut.first().map_or(0, |r| r.len()));
     let valid = |r: &&str| r.len() == cols && r.bytes().all(|b| b.is_ascii_alphabetic());
     if rows == 0 || !cut.iter().all(valid) {
@@ -37,12 +51,26 @@ pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, S
             layout.height()
         ));
     }
-    let (cw, ch) = CELL;
+    let (cw, ch) = grid.map_or(CELL, |g| g.cell);
+    let used: std::collections::BTreeSet<char> = (0..layout.height())
+        .flat_map(|row| (0..layout.width()).map(move |col| filled(layout, row, col)))
+        .collect();
     let &(file, name) = SCHRIFTEN
         .iter()
         .find(|s| s.0 == schrift)
         .ok_or(format!("unbekannte Schrift {schrift}; möglich: {}", SCHRIFTEN.map(|s| s.0).join(" ")))?;
     let font = fonts::load(file, name)?;
+    // bei eigener Zellgröße wachsen die Buchstaben mit, begrenzt vom breitesten
+    let widest = font
+        .glyphs
+        .iter()
+        .filter(|g| used.contains(&g.0))
+        .map(|g| {
+            let xs = || g.1.polys.iter().flatten().map(|p| p.0);
+            xs().fold(f64::MIN, f64::max) - xs().fold(f64::MAX, f64::min)
+        })
+        .fold(0.0, f64::max);
+    let zoom = ((cw - MARGIN) / widest).min(ch / CELL.1);
     let mut letters = String::new();
     for row in 0..layout.height() {
         for col in 0..layout.width() {
@@ -53,19 +81,40 @@ pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, S
                 return Err(format!("{name}: {c} hat Haarlinien, die das CAD noch nicht verbreitert"));
             }
             let (x, y) = (col as f64 * cw, row as f64 * ch);
+            // Lage in der Zelle; hohe Zeichen (Umlaute) werden gestaucht, bis sie hineinpassen
+            let place = |px: f64, py: f64| match grid {
+                None => (px, py),
+                Some(_) => (cw / 2.0 + (px - CELL.0 / 2.0) * zoom, ch / 2.0 + (py - CELL.1 / 2.0) * zoom),
+            };
+            let ys = || glyph.polys.iter().flatten().map(|&(px, py)| place(px, py).1);
+            let (top, bottom) = (ys().fold(f64::MAX, f64::min), ys().fold(f64::MIN, f64::max));
+            let squeeze = if grid.is_some() && top < TOP { (bottom - TOP) / (bottom - top) } else { 1.0 };
+            let fit = |px: f64, py: f64| {
+                let (px, py) = place(px, py);
+                (px, bottom - (bottom - py) * squeeze)
+            };
             let contours: Vec<String> = glyph
                 .polys
                 .iter()
                 .map(|p| {
                     let points: Vec<String> =
-                        p.iter().map(|(px, py)| format!("({:.3},{:.3})", x + px, y + py)).collect();
+                        p
+                        .iter()
+                        .map(|&(px, py)| {
+                            let (px, py) = fit(px, py);
+                            format!("({:.3},{:.3})", x + px, y + py)
+                        })
+                        .collect();
                     format!("[{}]", points.join(","))
                 })
                 .collect();
             let bridges: Vec<String> = glyph
                 .bridges
                 .iter()
-                .map(|(bx, by, w, h)| format!("({:.3},{:.3},{w:.3},{h:.3})", x + bx, y + by))
+                .map(|&(bx, by, w, h)| {
+                    let ((x0, y0), (x1, y1)) = (fit(bx, by), fit(bx + w, by + h));
+                    format!("({:.3},{:.3},{:.3},{:.3})", x + x0, y + y0, x1 - x0, y1 - y0)
+                })
                 .collect();
             letters += &format!(
                 "    ({col}, {row}, \"{c}\", [{}], [{}]),\n",
@@ -74,10 +123,15 @@ pub fn script(layout: &Layout, schnitt: &str, schrift: &str) -> Result<String, S
             );
         }
     }
+    let settings = grid.map_or(String::new(), |g| {
+        let vertical = if g.vertical { "True" } else { "False" };
+        format!("GITTER_H = {:.1}\nSENKRECHT = {vertical}\n", g.depth)
+    });
     Ok(format!(
         "# Erzeugt mit `wortuhr cad`; Änderungen besser in cad/wortuhr_cad.py.\n\
          ZELLE_B, ZELLE_H = {cw:.4}, {ch:.4}\n\
          RAND_ZELLEN = {rand}\n\
+         {settings}REIHEN = {order:?}\n\
          SCHNITT = {cut:?}\n\
          BUCHSTABEN = [\n{letters}]\n\n{BUILDER}"
     ))
