@@ -14,7 +14,7 @@ const HELP: &str = "wortuhr <Befehl>
   eval DATEI [Wortschatz]
   show DATEI HH:MM [--alle] [Wortschatz]
   render DATEI -o SVG --zelle BxH [--platte 189] [--zeit HH:MM]
-  cad DATEI -o MAKRO.FCMacro [--schnitt DATEI] [--schrift orbitron] [--zelle BxH] [--senkrecht] [--gitter 7]
+  cad DATEI -o MAKRO.FCMacro [--schnitt DATEI] [--schrift orbitron] [--zelle BxH] [--senkrecht] [--gitter 7 | --tiefe 22] [--led-abstand 16]
   simulator -o HTML
   corpus [Wortschatz]
   study [--sekunden 30]
@@ -34,6 +34,8 @@ struct Args {
     cut: Option<String>,
     vertical: bool,
     depth: f64,
+    total: Option<f64>,
+    led_distance: Option<f64>,
     font: String,
     plate: f64,
     time: Option<String>,
@@ -53,6 +55,8 @@ fn parse() -> Result<Args, String> {
         cut: None,
         vertical: false,
         depth: 7.0,
+        total: None,
+        led_distance: None,
         font: "orbitron".into(),
         plate: 189.0,
         time: None,
@@ -72,6 +76,8 @@ fn parse() -> Result<Args, String> {
             "--schrift" => args.font = value()?,
             "--schnitt" => args.cut = Some(value()?),
             "--senkrecht" => args.vertical = true,
+            "--led-abstand" => args.led_distance = Some(value()?.parse().map_err(|_| bad())?),
+            "--tiefe" => args.total = Some(value()?.parse().map_err(|_| bad())?),
             "--gitter" => args.depth = value()?.parse().map_err(|_| bad())?,
             "--standard" => args.options.nur_standard = true,
             "--sekunden" => args.seconds = Some(value()?.parse().map_err(|_| bad())?),
@@ -178,10 +184,12 @@ fn run() -> Result<bool, String> {
                 Some(path) => std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
                 None => cad::SCHNITT.into(),
             };
-            let grid = (args.cell.is_some() || args.vertical).then(|| cad::Grid {
+            let grid = (args.cell.is_some() || args.vertical || args.total.is_some() || args.led_distance.is_some()).then(|| cad::Grid {
                 cell: args.cell.unwrap_or(CELL),
                 vertical: args.vertical,
                 depth: args.depth,
+                total: args.total,
+                led_distance: args.led_distance,
             });
             let script = cad::script(&layout, &cut, &args.font, grid)?;
             match &args.output {

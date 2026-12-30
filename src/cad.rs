@@ -18,6 +18,10 @@ pub const SCHNITT: &str = include_str!("../cad/schnitt-15x15.txt");
 
 /// Luft um den breitesten Buchstaben und über hohen Zeichen (eigene Zellgröße).
 const MARGIN: f64 = 3.8;
+/// Dicke der Front wie in cad/wortuhr_cad.py.
+const FRONT_D: f64 = 1.6;
+/// Höhe der WS2812B über der Platine.
+const LED_H: f64 = 1.6;
 const TOP: f64 = 2.5;
 
 /// Abweichendes Raster: Zelle (Breite, Höhe), Lage der LED-Streifen, Gittertiefe.
@@ -26,6 +30,10 @@ pub struct Grid {
     pub cell: (f64, f64),
     pub vertical: bool,
     pub depth: f64,
+    /// Gesamttiefe: Stege und Rand gleich hoch; `None`: Rand in Standardtiefe.
+    pub total: Option<f64>,
+    /// Abstand LED-Fläche bis Front; bestimmt die Tiefe der Streifen-Aussparung.
+    pub led_distance: Option<f64>,
 }
 
 /// Makro für die Teile aus `schnitt`: das Raster plus ringsum gleich viele Randzellen.
@@ -125,7 +133,14 @@ pub fn script(layout: &Layout, schnitt: &str, schrift: &str, grid: Option<Grid>)
     }
     let settings = grid.map_or(String::new(), |g| {
         let vertical = if g.vertical { "True" } else { "False" };
-        format!("GITTER_H = {:.1}\nSENKRECHT = {vertical}\n", g.depth)
+        let depth = g.total.map_or(format!("GITTER_H = {:.1}", g.depth), |t| {
+            format!("RAND_T = {t:.1}\nGITTER_H = {:.1}", t - FRONT_D)
+        });
+        let recess = g.led_distance.map_or(String::new(), |d| {
+            let grid_depth = g.total.map_or(g.depth, |t| t - FRONT_D);
+            format!("STREIFEN_T = {:.1}\n", grid_depth - d - LED_H)
+        });
+        format!("{depth}\nSENKRECHT = {vertical}\n{recess}")
     });
     Ok(format!(
         "# Erzeugt mit `wortuhr cad`; Änderungen besser in cad/wortuhr_cad.py.\n\
