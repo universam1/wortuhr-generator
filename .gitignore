@@ -1,3 +1,4 @@
 /target
 __pycache__/
 cad/stl*/
+.DS_Store

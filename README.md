@@ -124,6 +124,11 @@ cargo run --release -- cad output/a-extras.txt -o cad/testdruck.FCMacro
 cd cad && WORTUHR_STL=$PWD/stl freecadcmd testdruck.FCMacro && freecadcmd pruefen.py
 ```
 
+![Vorschau](docs/cad/uhr-410.png)
+
+Vorschau neu erzeugen: `python3 cad/vorschau.py cad/stl` (braucht numpy und matplotlib, z. B.
+FreeCADs Python).
+
 Ergebnis in `cad/stl/`: ein STL je Teil, STEP und FCStd. Jedes Teil ist kleiner als 19 x 19 cm.
 Drucken: ohne Stützen, Sichtseite auf dem Bett.
 
@@ -146,8 +151,14 @@ cargo run --release -- cad output/a-extras.txt --schnitt cad/schnitt-doppelt.txt
 cd cad && WORTUHR_STL=$PWD/stl-doppelt freecadcmd doppelt.FCMacro && WORTUHR_MAKRO=doppelt.FCMacro freecadcmd pruefen.py
 ```
 
+![Vorschau doppeltes Raster](docs/cad/uhr-doppelt.png)
+
 Gesteckt wird wie oben reihenweise; die Reihen stehen in der ersten Zeile von
 `cad/schnitt-doppelt.txt` (klein Rand, groß Front; `a` ist `rand_01`).
+
+## Elektronik
+
+Strom, Dimmen, Controller und das gegenphasige Dithern: [docs/elektronik.md](docs/elektronik.md).
 
 ## Später
 
